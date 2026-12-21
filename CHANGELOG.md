@@ -8,6 +8,23 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.0.5
+
+### Fixed
+- **A WebSocket connection that lost its login stayed cached, so every call
+  failed until the daemon restarted** (#319). TrueNAS can end a connection's
+  login while keeping the socket open. The connection still answered
+  `core.ping`, so the #303 reuse check passed and `pvestatd` failed
+  `status()` with `[ENOTAUTHENTICATED] Not authenticated` on every cycle.
+  The storage showed as unavailable in the GUI for weeks on the lab
+  cluster (about 17,000 log lines per node per day). On an `ENOTAUTHENTICATED`
+  response, the plugin now drops the connection, logs in again and retries
+  the call once. TrueNAS rejects such a call before running it, so writes
+  are retried as well. Affects SCALE 25.04+ (WebSocket) only, including the
+  multipath package.
+
+---
+
 ## [4.0.4] — 2026-12-21
 
 Lighter `status()` polling and quieter logs. No config changes. Milestone:
