@@ -677,8 +677,10 @@ sub _api_ws {
     }
 
     # TrueNAS can end a connection's login while leaving the socket open
-    # (#319). core.ping still answers, so _ws_connect keeps reusing it, and
-    # every call fails until the daemon restarts. TrueNAS rejects such a call
+    # (#319). _ws_connect keeps reusing it: pvestatd uses it every ~10 s, so
+    # it is rarely idle long enough to be pinged, and on SCALE 25.10 core.ping
+    # answers even without a login (verified live). Every call then fails
+    # until the daemon restarts. TrueNAS rejects such a call
     # before running it, so retrying is safe for writes too: log in again on
     # a fresh connection and retry once.
     if (_ws_not_authenticated($resp)) {
