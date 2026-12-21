@@ -459,6 +459,21 @@ sub _ws_connect {
     return $state->{$host}{ws};
 }
 
+# True if a JSON-RPC response envelope says the connection is not logged in.
+# TrueNAS sends {message => 'Method call error', data => {errname =>
+# 'ENOTAUTHENTICATED', reason => '[ENOTAUTHENTICATED] Not authenticated'}}.
+sub _ws_not_authenticated {
+    my ($resp) = @_;
+    return 0 unless ref($resp) eq 'HASH' && ref($resp->{error}) eq 'HASH';
+    my $err  = $resp->{error};
+    my $data = ref($err->{data}) eq 'HASH' ? $err->{data} : {};
+    return 1 if ($data->{errname} // '') eq 'ENOTAUTHENTICATED';
+    for my $text ($err->{message}, $data->{reason}) {
+        return 1 if defined $text && !ref($text) && $text =~ /ENOTAUTHENTICATED/;
+    }
+    return 0;
+}
+
 # Makes one JSON-RPC 2.0 call over an already-connected WebSocket.
 # Returns the decoded {result=>...} or {error=>...} response envelope —
 # callers (normally just _api_ws) are responsible for checking ->{error}.
@@ -657,6 +672,20 @@ sub _api_ws {
     if (my $err = $@) {
         die $err unless $err =~ /closed unexpectedly/ && $rpc_method =~ /\.(?:query|config)$/;
         _log('warning', "$scfg->{truenas_host}: WebSocket closed during '$rpc_method' — reconnecting and retrying once");
+        _ws_connect($scfg);
+        $resp = _ws_call($scfg, $rpc_method, $params);
+    }
+
+    # TrueNAS can end a connection's login while leaving the socket open
+    # (#319). _ws_connect keeps reusing it: pvestatd uses it every ~10 s, so
+    # it is rarely idle long enough to be pinged, and on SCALE 25.10 core.ping
+    # answers even without a login (verified live). Every call then fails
+    # until the daemon restarts. TrueNAS rejects such a call
+    # before running it, so retrying is safe for writes too: log in again on
+    # a fresh connection and retry once.
+    if (_ws_not_authenticated($resp)) {
+        _log('warning', "$scfg->{truenas_host}: WebSocket session no longer authenticated during '$rpc_method' — logging in again and retrying once");
+        _ws_drop($scfg->{truenas_host});
         _ws_connect($scfg);
         $resp = _ws_call($scfg, $rpc_method, $params);
     }

@@ -682,6 +682,21 @@ Other symptoms:
 
 If load is still high on 4.0.4, please comment on [#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316) with your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version).
 
+### `[ENOTAUTHENTICATED] Not authenticated` every ~10 s, storage shown as unavailable in the GUI (4.0.4 and earlier)
+
+**Symptom:** on TrueNAS SCALE 25.04+, the GUI shows a TrueNAS storage as unavailable (grey question mark) on one or more nodes, often for days or weeks. `pvesm status` on the same node shows it `active`. The journal logs this line every polling cycle:
+
+```
+pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error — [ENOTAUTHENTICATED] Not authenticated
+```
+
+**Cause:** TrueNAS can end a WebSocket connection's login while keeping the connection open. Examples are a middleware restart or update, or an API key that is changed or briefly revoked. The long-lived `pvestatd`/`pvedaemon` process kept reusing the connection, because it was rarely idle long enough to be pinged, and on SCALE 25.10 `core.ping` answers even without a login. So and every call failed until the daemon restarted. Command-line tools always log in on a new connection, so they were never affected. **Fixed in v4.0.5** ([#319](https://github.com/TheGrandWazoo/freenas-proxmox/issues/319)): when a call is rejected as not authenticated, the plugin drops the connection, logs in again and retries the call once, logging `WebSocket session no longer authenticated ... logging in again`. If the second login also fails, the API key itself is wrong; see [API key stops working after upgrading TrueNAS SCALE to 25.04](#api-key-stops-working-after-upgrading-truenas-scale-to-2504).
+
+**On 4.0.4 and earlier:**
+- Upgrade.
+- If you can't upgrade yet, `systemctl reload pvestatd pvedaemon` on the affected nodes clears it until TrueNAS ends the session again.
+- To check whether a node is affected: `journalctl -u pvestatd --since -1h | grep -c ENOTAUTHENTICATED`.
+
 ### Filing a Bug Report
 
 Please use the [GitHub issue tracker](https://github.com/TheGrandWazoo/truenas-proxmox/issues) and include the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include relevant log lines from `syslog` (search for `FreeNAS::`).
