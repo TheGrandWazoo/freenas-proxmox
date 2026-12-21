@@ -8,7 +8,7 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [4.0.4] — 2026-11-27
+## [4.0.4] — 2026-12-21
 
 Lighter `status()` polling and quieter logs. No config changes. Milestone:
 *v4.0.4 — status() polling efficiency*.

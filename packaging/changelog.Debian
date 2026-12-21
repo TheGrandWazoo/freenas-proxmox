@@ -7,7 +7,7 @@ truenas-proxmox (4.0.4-1) trixie; urgency=medium
   * activate_storage logs "online" once per process per storage instead
     of on every pvestatd cycle (#312)
 
- -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Fri, 27 Nov 2026 00:00:00 +0000
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Mon, 21 Dec 2026 00:00:00 +0000
 
 truenas-proxmox (4.0.3-1) trixie; urgency=medium
 

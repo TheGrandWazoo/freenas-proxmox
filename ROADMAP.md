@@ -262,7 +262,7 @@ TrueNAS closes idle WebSockets after 30–60 s, and long-lived PVE daemons reuse
 
 ## Released — v4.0.4 (status() polling efficiency)
 
-**Released:** 2026-11-27  
+**Released:** 2026-12-21  
 **Branch:** `main`  
 **GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.0.4
 
