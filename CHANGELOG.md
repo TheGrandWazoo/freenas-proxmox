@@ -24,6 +24,14 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   the call once. TrueNAS rejects such a call before running it, so writes
   are retried as well. Affects SCALE 25.04+ (WebSocket) only, including the
   multipath package.
+- **Listing a storage's volumes read every zvol on every pool** (#317).
+  `list_images` queried `/pool/dataset?type=VOLUME`. PVE calls it on every
+  disk create (to pick a free name), as well as for the GUI content view,
+  `pvesm list` and vzdump. It now fetches only the storage's zvol parent
+  (`truenas_pool[/truenas_dataset]`) and its direct children. Over WebSocket
+  it also asks for `volsize` only. The output is the same. Lab timings:
+  SCALE 25.04 245 → 22 ms (7 zvols), CORE 13 1018 → 211 ms, SCALE 25.10
+  34 → 24 ms. A missing parent dataset still gives an empty list.
 
 ---
 
