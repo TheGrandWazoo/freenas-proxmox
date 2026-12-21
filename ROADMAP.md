@@ -266,7 +266,7 @@ TrueNAS closes idle WebSockets after 30–60 s, and long-lived PVE daemons reuse
 **Branch:** `main`  
 **GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.0.4
 
-`pvestatd` calls `status()` every ~10 s on every node for every storage, and each call made TrueNAS build the whole dataset tree under the pool. On a ~600-dataset pool with 8 nodes that kept `middlewared` at 300–400 % CPU and timed out `alloc_image` (reported in #309 by @esaudet). Phase 2, an optional per-node `status()` cache, is tracked in #311 (v4.1.0) and depends on field results from this release.
+`pvestatd` calls `status()` every ~10 s on every node for every storage, and each call made TrueNAS build the whole dataset tree under the pool. On a ~600-dataset pool with 8 nodes that kept `middlewared` at 300–400 % CPU and timed out `alloc_image` (reported in #309 by @esaudet). Phase 2, an optional per-node `status()` cache (#311), was closed as not needed on 2026-12-21: no load was reported after this fix. It can be reopened if field data shows it is required.
 
 ### Confirmed tested
 

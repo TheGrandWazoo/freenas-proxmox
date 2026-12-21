@@ -680,7 +680,7 @@ Other symptoms:
 - To confirm the cause, run `systemctl stop pvestatd` on all nodes briefly and watch `middlewared` CPU on TrueNAS. Then run `systemctl start pvestatd` again.
 - `journalctl -u pvestatd | grep "status update time"` shows cycles that took longer than 5 s.
 
-If load is still high on 4.0.4, please add your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version) to [#311](https://github.com/TheGrandWazoo/freenas-proxmox/issues/311).
+If load is still high on 4.0.4, please comment on [#311](https://github.com/TheGrandWazoo/freenas-proxmox/issues/311) (closed, will be reopened on new reports) with your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version).
 
 ### Filing a Bug Report
 
