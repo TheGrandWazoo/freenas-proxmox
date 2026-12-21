@@ -32,6 +32,15 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   it also asks for `volsize` only. The output is the same. Lab timings:
   SCALE 25.04 245 → 22 ms (7 zvols), CORE 13 1018 → 211 ms, SCALE 25.10
   34 → 24 ms. A missing parent dataset still gives an empty list.
+- **`status()` still made SCALE 25.10 visit every dataset** (#316). On
+  25.10, `pool.dataset.query` walks every dataset in every pool whenever it
+  has a filter, even with `retrieve_children=false`, so the v4.0.4 fix (#310)
+  only made the response smaller there. On SCALE 25.10+, `status()` now uses
+  `zfs.resource.query` for the pool root (`used` and `available` only),
+  which opens just that dataset. It falls back to the old query if TrueNAS
+  reports that the method does not exist. On SCALE 25.04 it now also asks for
+  only those two properties. REST (CORE, SCALE 24.10) is unchanged. The
+  numbers are the same. Lab: SCALE 25.10 34 → 12 ms per call.
 
 ---
 

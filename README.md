@@ -669,18 +669,18 @@ Other symptoms:
 - If you can't upgrade yet, `systemctl restart pvedaemon` clears the stale connections, but only until they go idle again.
 - A VM left in `lock: create` with no disks can be removed with `qm unlock <vmid> && qm destroy <vmid>`.
 
-### High `middlewared` CPU on TrueNAS, or disk creation timing out, on large pools (4.0.3 and earlier)
+### High `middlewared` CPU on TrueNAS, or disk creation timing out, on large pools (4.0.4 and earlier)
 
 **Symptom:** TrueNAS `middlewared` stays at several hundred percent CPU while Proxmox is running. It drops when `pvestatd` is stopped. VM disk creation, or other plugin calls, time out. This shows up first on pools with hundreds of datasets and on clusters with many PVE nodes.
 
 **Cause:** `pvestatd` calls the plugin's `status()` every ~10 s, on every node, for every TrueNAS storage. Up to 4.0.3, each call made TrueNAS build the full dataset tree under the pool, so the load grows with *nodes × storages × datasets*. **Partly fixed in v4.0.4** ([#310](https://github.com/TheGrandWazoo/freenas-proxmox/issues/310)): `status()` now asks for only the pool root, without its children, on both REST and WebSocket. The usage numbers PVE shows do not change. On **SCALE 24.10 and 25.04** this removes the walk over every dataset. On **SCALE 25.10** the middleware still visits every dataset whenever the query filters by id, so only the response got smaller. That is fixed in v4.0.5 ([#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316)). Up to 4.0.4, creating a disk also made TrueNAS read every zvol on every pool, on all versions, because PVE lists the storage's volumes to pick a free disk name. **Fixed in v4.0.5** ([#317](https://github.com/TheGrandWazoo/freenas-proxmox/issues/317)): the listing now asks for only the storage's own dataset and its children. In the lab that made it 11× faster on SCALE 25.04 and 5× faster on CORE 13. **CORE 13** ignores the option, so it is unchanged.
 
-**On 4.0.3 and earlier:**
+**On 4.0.4 and earlier:**
 - Upgrade.
 - To confirm the cause, run `systemctl stop pvestatd` on all nodes briefly and watch `middlewared` CPU on TrueNAS. Then run `systemctl start pvestatd` again.
 - `journalctl -u pvestatd | grep "status update time"` shows cycles that took longer than 5 s.
 
-If load is still high on 4.0.4, please comment on [#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316) with your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version).
+If load is still high on 4.0.5 or later, please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues/new) with your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version).
 
 ### `[ENOTAUTHENTICATED] Not authenticated` every ~10 s, storage shown as unavailable in the GUI (4.0.4 and earlier)
 
