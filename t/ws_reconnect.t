@@ -12,6 +12,7 @@ use FindBin;
 use lib "$FindBin::Bin/lib", "$FindBin::Bin/../perl5";
 
 use Test::More;
+use JSON::PP ();
 use Socket qw(AF_UNIX SOCK_STREAM PF_UNSPEC);
 use IO::Handle;
 
@@ -140,6 +141,87 @@ subtest 'other errors on reads are not retried' => sub {
     eval { api_ws($s, 'GET', '/iscsi/global') };
     like($@, qr/timed out/, 'timeout propagates');
     is(scalar @{ $s->{calls} }, 1, 'called exactly once');
+};
+
+# #319: TrueNAS can end a connection's login while the socket stays open.
+# Every call then gets an ENOTAUTHENTICATED error response (not a die), and
+# the plugin must log in again on a fresh connection instead of reusing it.
+my $notauth = { error => { code => -32001, message => 'Method call error',
+                           data => { errname => 'ENOTAUTHENTICATED',
+                                     reason  => '[ENOTAUTHENTICATED] Not authenticated' } } };
+
+# Like stub_transport, but _ws_call returns the responses in @resp in order
+# (the last one repeats), and _ws_drop is counted.
+sub stub_responses {
+    my (@resp) = @_;
+    my $s = { connects => 0, drops => 0, calls => [] };
+    $s->{connect} = sub { $s->{connects}++; return {}; };
+    $s->{drop}    = sub { $s->{drops}++; return; };
+    $s->{call}    = sub {
+        my (undef, $method) = @_;
+        push @{ $s->{calls} }, $method;
+        return @resp > 1 ? shift @resp : $resp[0];
+    };
+    return $s;
+}
+
+sub api_ws_auth {
+    my ($s, @args) = @_;
+    no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+    local *PVE::Storage::Custom::TrueNAS::_ws_connect = $s->{connect};
+    local *PVE::Storage::Custom::TrueNAS::_ws_call    = $s->{call};
+    local *PVE::Storage::Custom::TrueNAS::_ws_drop    = $s->{drop};
+    return $TN->can('_api_ws')->(MockTrueNAS::scfg(), @args);
+}
+
+subtest '_ws_not_authenticated' => sub {
+    my $na = $TN->can('_ws_not_authenticated');
+    ok($na->($notauth), 'errname ENOTAUTHENTICATED');
+    ok($na->({ error => { message => 'Method call error',
+                          data => { reason => '[ENOTAUTHENTICATED] Not authenticated' } } }),
+       'reason text only');
+    ok($na->({ error => { message => '[ENOTAUTHENTICATED] Not authenticated' } }), 'message text only');
+    ok(!$na->({ error => { message => 'Method call error',
+                           data => { errname => 'EINVAL', reason => '[EINVAL] bad' } } }),
+       'other errors are not auth errors');
+    ok(!$na->({ result => 'x' }), 'success');
+    ok(!$na->(undef), 'undef');
+};
+
+subtest 'read is retried once on a fresh, logged-in connection' => sub {
+    MockTrueNAS->install();
+    my $s = stub_responses($notauth, { result => { basename => 'iqn.test' } });
+    my $r = api_ws_auth($s, 'GET', '/iscsi/global');
+    is($r->{basename}, 'iqn.test', 'second attempt result returned');
+    is(scalar @{ $s->{calls} }, 2, 'called twice');
+    is($s->{drops}, 1, 'stale connection dropped');
+    is($s->{connects}, 2, 'connected (and logged in) again before the retry');
+};
+
+subtest 'write is retried too: TrueNAS rejected it before running it' => sub {
+    MockTrueNAS->install();
+    my $s = stub_responses($notauth, { result => JSON::PP::true() });
+    api_ws_auth($s, 'DELETE', '/iscsi/target/id/7');
+    is_deeply($s->{calls}, ['iscsi.target.delete', 'iscsi.target.delete'], 'called twice');
+    is($s->{drops}, 1, 'stale connection dropped');
+};
+
+subtest 'only one retry: a second auth error propagates' => sub {
+    MockTrueNAS->install();
+    my $s = stub_responses($notauth);
+    eval { api_ws_auth($s, 'GET', '/iscsi/global') };
+    like($@, qr/ENOTAUTHENTICATED/, 'error propagates');
+    is(scalar @{ $s->{calls} }, 2, 'no third attempt');
+};
+
+subtest 'other error responses are not retried' => sub {
+    MockTrueNAS->install();
+    my $s = stub_responses({ error => { message => 'Method call error',
+                                        data => { errname => 'ENOENT', reason => '[ENOENT] gone' } } });
+    eval { api_ws_auth($s, 'GET', '/iscsi/global') };
+    like($@, qr/ENOENT/, 'error propagates');
+    is(scalar @{ $s->{calls} }, 1, 'called exactly once');
+    is($s->{drops}, 0, 'connection kept');
 };
 
 done_testing();
