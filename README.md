@@ -673,14 +673,14 @@ Other symptoms:
 
 **Symptom:** TrueNAS `middlewared` stays at several hundred percent CPU while Proxmox is running. It drops when `pvestatd` is stopped. VM disk creation, or other plugin calls, time out. This shows up first on pools with hundreds of datasets and on clusters with many PVE nodes.
 
-**Cause:** `pvestatd` calls the plugin's `status()` every ~10 s, on every node, for every TrueNAS storage. Up to 4.0.3, each call made TrueNAS build the full dataset tree under the pool, so the load grows with *nodes × storages × datasets*. **Fixed in v4.0.4** ([#310](https://github.com/TheGrandWazoo/freenas-proxmox/issues/310)): `status()` now fetches only the pool root, without its children, on both REST and WebSocket. The usage numbers PVE shows do not change.
+**Cause:** `pvestatd` calls the plugin's `status()` every ~10 s, on every node, for every TrueNAS storage. Up to 4.0.3, each call made TrueNAS build the full dataset tree under the pool, so the load grows with *nodes × storages × datasets*. **Partly fixed in v4.0.4** ([#310](https://github.com/TheGrandWazoo/freenas-proxmox/issues/310)): `status()` now asks for only the pool root, without its children, on both REST and WebSocket. The usage numbers PVE shows do not change. On **SCALE 24.10 and 25.04** this removes the walk over every dataset. On **SCALE 25.10** the middleware still visits every dataset whenever the query filters by id, so only the response got smaller. That is fixed in v4.0.5 ([#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316)). Creating disks also lists every zvol on every pool on all versions; that is tracked in [#317](https://github.com/TheGrandWazoo/freenas-proxmox/issues/317). **CORE 13** ignores the option, so it is unchanged.
 
 **On 4.0.3 and earlier:**
 - Upgrade.
 - To confirm the cause, run `systemctl stop pvestatd` on all nodes briefly and watch `middlewared` CPU on TrueNAS. Then run `systemctl start pvestatd` again.
 - `journalctl -u pvestatd | grep "status update time"` shows cycles that took longer than 5 s.
 
-If load is still high on 4.0.4, please add your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version) to [#311](https://github.com/TheGrandWazoo/freenas-proxmox/issues/311).
+If load is still high on 4.0.4, please comment on [#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316) with your numbers (`middlewared` CPU, dataset count, node count, TrueNAS version).
 
 ### Filing a Bug Report
 
