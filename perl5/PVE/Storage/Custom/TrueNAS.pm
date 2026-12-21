@@ -508,14 +508,18 @@ sub _ws_call {
 }
 
 # Maps REST "extra.<key>=<value>" query parameters onto JSON-RPC query
-# options {extra => {<key> => <value>}}, with "true"/"false" as booleans.
-# Without this the WS transport silently drops them (#310).
+# options {extra => {<key> => <value>}}, with "true"/"false" as booleans and
+# extra.properties as a comma-separated list. Without this the WS transport
+# silently drops them (#310).
 sub _ws_query_opts {
     my ($q) = @_;
     my %extra;
     for my $k (grep { /^extra\./ } keys %$q) {
         my $v = $q->{$k};
-        $v = $v eq 'true' ? JSON::true : $v eq 'false' ? JSON::false : $v;
+        $v = $k eq 'extra.properties' ? [ grep { length } split /,/, $v ]
+           : $v eq 'true'             ? JSON::true
+           : $v eq 'false'            ? JSON::false
+           :                            $v;
         $extra{ substr($k, 6) } = $v;
     }
     return %extra ? { extra => \%extra } : {};
@@ -1077,11 +1081,30 @@ sub list_images {
     my ($class, $storeid, $scfg, $vmid, $fmt, $ids) = @_;
     _resolve_token($storeid, $scfg);
 
-    my $prefix   = _zvol_prefix($scfg);
-    my $datasets = _api($scfg, 'GET', '/pool/dataset?type=VOLUME') // [];
+    # Fetch only the storage's zvol parent and its children (#317). The old
+    # "/pool/dataset?type=VOLUME" made TrueNAS read every zvol on every pool,
+    # and PVE calls this on every disk create (find_free_diskname). Over WS,
+    # also ask for volsize only. REST is left without a property list: CORE
+    # ignores the option on /id/, and SCALE 24.10 REST has not been tested
+    # with it.
+    my $prefix = _zvol_prefix($scfg);
+    my $enc    = uri_escape($prefix, "^A-Za-z0-9\\-_.~");
+    my $qs     = _transport($scfg) eq 'ws'
+        ? '?extra.retrieve_user_props=false&extra.properties=volsize'
+        : '';
+    my $parent = eval { _api($scfg, 'GET', "/pool/dataset/id/$enc$qs") };
+    if (my $err = $@) {
+        # A missing parent means no volumes yet, as with the old list query.
+        return [] if $err =~ /\b404\b|not found|does not exist/i;
+        die $err;
+    }
+    return [] unless ref $parent eq 'HASH';
 
     my @vols;
-    for my $ds (@$datasets) {
+    for my $ds (@{ $parent->{children} // [] }) {
+        next unless ref $ds eq 'HASH';
+        next if defined $ds->{type} && $ds->{type} ne 'VOLUME';
+        next unless defined $ds->{volsize};    # filesystems have no volsize
         my $name = $ds->{name} // '';
 
         next unless $name =~ s{^\Q$prefix\E/}{};
