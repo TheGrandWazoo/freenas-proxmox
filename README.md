@@ -697,6 +697,14 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 - If you can't upgrade yet, `systemctl reload pvestatd pvedaemon` on the affected nodes clears it until TrueNAS ends the session again.
 - To check whether a node is affected: `journalctl -u pvestatd --since -1h | grep -c ENOTAUTHENTICATED`.
 
+### `Plugin "PVE::Storage::Custom::TrueNAS" is implementing an older storage API, an upgrade is recommended` (4.0.5 and earlier)
+
+**Symptom:** every `pvesm` and `qm` command, and the PVE daemons, print this line, plus the same for `TrueNASMultipath` if the multipath package is installed. Storages keep working.
+
+**Cause:** PVE warns whenever a plugin declares a storage API version other than the node's own. Up to 4.0.5 the plugin declared a fixed version 15. `libpve-storage-perl` 9.1.12 (PVE 9.2.21) moved to version 16, so every node on it warns. It is only a warning, and nothing in version 16 changes how this plugin works. **Fixed in v4.0.6** ([#308](https://github.com/TheGrandWazoo/freenas-proxmox/issues/308)): the plugin now declares the node's own version, up to the highest one it implements (16). A node that is still on an older PVE 9 keeps loading it, and PVE 8 still refuses it, as before.
+
+**On 4.0.5 and earlier:** safe to ignore, or upgrade. If the warning comes back after a future PVE update, PVE has moved past version 16, and the plugin needs a review for that version; please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues/new).
+
 ### Filing a Bug Report
 
 Please use the [GitHub issue tracker](https://github.com/TheGrandWazoo/truenas-proxmox/issues) and include the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include relevant log lines from `syslog` (search for `FreeNAS::`).

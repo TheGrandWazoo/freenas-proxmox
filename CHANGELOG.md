@@ -8,6 +8,30 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.0.6
+
+### Fixed
+- **PVE warned "implementing an older storage API" on every command**
+  (#308). The plugin declared a fixed storage API version 15, and
+  `libpve-storage-perl` 9.1.12 (PVE 9.2.21) moved to version 16. `api()` now
+  returns the node's own version, capped at 16, the highest one the plugin
+  implements. On older PVE 9 nodes it returns their version, so they keep
+  loading it. Below 12 (PVE 8) it returns 12, so PVE 8 still refuses the
+  plugin, as before. Applies to the multipath package as well.
+
+### Changed
+- **Storage API 16 name/format helpers** (#308). `FORMAT_EXTENSION` is
+  `{ raw => '' }` and `get_parsed_format()` takes the format from
+  `parse_volname()`, as in PVE's own ZFS-over-iSCSI plugin. Our zvol names
+  have no file extension. With the base versions, a base-class
+  `volname_for_format()` would add `.raw` to them. No current code path is
+  affected: the plugin's own `alloc_image` doesn't call it.
+- **`volume_snapshot_info()` returns the documented `timestamp` key** (API 15
+  documentation). `creation_time` is still returned. `volume_rollback_is_possible()`
+  now sorts by `timestamp`.
+
+---
+
 ## [4.0.5] — 2026-12-22
 
 Lighter dataset queries on SCALE 25.10 and on every disk create, plus a
