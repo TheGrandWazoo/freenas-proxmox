@@ -1,3 +1,13 @@
+truenas-proxmox (4.0.6-1) trixie; urgency=medium
+
+  * Declare the node's storage API version, capped at 16 (minimum 12), so
+    PVE 9.2.21 no longer warns "implementing an older storage API" and
+    older PVE 9 nodes keep loading the plugin (#308)
+  * Storage API 16 name/format helpers for extension-less raw zvol names;
+    volume_snapshot_info returns the documented timestamp key (#308)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Tue, 22 Dec 2026 00:00:00 +0000
+
 truenas-proxmox (4.0.5-1) trixie; urgency=medium
 
   * On ENOTAUTHENTICATED, drop the cached WebSocket, log in again and

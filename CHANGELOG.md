@@ -8,7 +8,10 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.0.6
+## [4.0.6] — 2026-12-22
+
+Storage API 16: no more "older storage API" warning on PVE 9.2.21. No config
+changes. Milestone: *v4.0.6 — Storage API 16*.
 
 ### Fixed
 - **PVE warned "implementing an older storage API" on every command**
@@ -29,6 +32,18 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 - **`volume_snapshot_info()` returns the documented `timestamp` key** (API 15
   documentation). `creation_time` is still returned. `volume_rollback_is_possible()`
   now sorts by `timestamp`.
+
+### Verified
+- On pve01 (PVE 9.2.21, `libpve-storage-perl` 9.1.13, APIVER 16), the branch
+  module was first loaded against the real `PVE::Storage`. It loaded without
+  warnings and `api()` returned 16 for both plugins. PVE's own
+  `volname_for_format()` accepted every plugin volume name as raw and
+  rejected qcow2 and `.raw` names. `pvesm status` printed no warning.
+- A dev build then passed the VM cycle 84/84 on all four lab storages: SCALE
+  25.04 (WebSocket, single-path and multipath), SCALE 25.10 (WebSocket) and
+  CORE 13.0-U6.8 (REST). The cycle now includes snapshots. Both had
+  `timestamp`, rolling back past a newer snapshot was refused, and rollback
+  to the newest worked. No "older storage API" lines were logged.
 
 ---
 
