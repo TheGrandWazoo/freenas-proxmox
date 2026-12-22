@@ -230,8 +230,19 @@ sub _transport {
     }
 
     $state->{$host}{transport} = $transport;
+    $state->{$host}{version}   = $version;
     _log('info', "$host: detected version=$version -> $transport transport");
     return $transport;
+}
+
+# True if $scfg's host is TrueNAS SCALE 25.10 or newer, where
+# zfs.resource.query exists (#316). Uses the version _transport detected.
+sub _has_zfs_resource_query {
+    my ($scfg) = @_;
+    return 0 unless _transport($scfg) eq 'ws';
+    my ($maj, $min) = ($state->{ $scfg->{truenas_host} }{version} // '') =~ /^TrueNAS-(\d+)\.(\d+)/
+        or return 0;
+    return ($maj > 25 || ($maj == 25 && $min >= 10)) ? 1 : 0;
 }
 
 # Make a TrueNAS REST API v2.0 call.
@@ -644,6 +655,16 @@ sub _api_ws {
             $single     = 1;
         }
 
+    } elsif ($base eq '/zfs/resource') {
+        # WS only (SCALE 25.10+, #316): opens just the named datasets, where
+        # pool.dataset.query with an id filter walks every dataset.
+        $rpc_method = 'zfs.resource.query';
+        $params     = [{
+            paths        => [ map { uri_unescape($_) } split /,/, $q{paths} // '' ],
+            properties   => [ split /,/, $q{properties} // '' ],
+            get_children => (($q{get_children} // '') eq 'true' ? JSON::true : JSON::false),
+        }];
+
     } elsif ($base eq '/zfs/snapshot') {
         if ($method eq 'POST') {
             $rpc_method = 'zfs.snapshot.create';
@@ -937,14 +958,39 @@ sub status {
     my ($class, $storeid, $scfg, $cache) = @_;
     _resolve_token($storeid, $scfg);
 
-    # pvestatd calls this every ~10 s on every node. Without
-    # retrieve_children=false TrueNAS builds the whole dataset tree under the
-    # pool on each call, which pins middlewared on large pools (#310). Must be
-    # the /id/ form: CORE 13 ignores the option there but returns [] when it
-    # is combined with an ?id= filter (verified live 2026-11-26).
+    # pvestatd calls this every ~10 s on every node, so it must stay cheap
+    # however many datasets the pool has (#310, #316).
     my $pool_name = (split m{/}, $scfg->{truenas_pool})[0];
     my $enc       = uri_escape($pool_name, "^A-Za-z0-9\\-_.~");
-    my $ds        = _api($scfg, 'GET', "/pool/dataset/id/$enc?extra.retrieve_children=false");
+
+    # SCALE 25.10+: pool.dataset.query walks every dataset whenever it has a
+    # filter, even with retrieve_children=false. zfs.resource.query opens
+    # only the pool root.
+    if (_has_zfs_resource_query($scfg)) {
+        my $res = eval {
+            _api($scfg, 'GET', "/zfs/resource?paths=$enc&properties=used,available&get_children=false");
+        };
+        if (my $err = $@) {
+            die $err unless $err =~ /Method does not exist/i;
+            # Fall through to pool.dataset.query.
+        } else {
+            my ($r) = grep { ref $_ eq 'HASH' && ($_->{name} // '') eq $pool_name } @{ $res // [] };
+            die "Pool dataset '$pool_name' not found on $scfg->{truenas_host}\n" unless $r;
+            my $free = $r->{properties}{available}{value} // 0;
+            my $used = $r->{properties}{used}{value}      // 0;
+            return ($free + $used, $free, $used, 1);
+        }
+    }
+
+    # Older versions: without retrieve_children=false TrueNAS builds the
+    # whole dataset tree under the pool on each call. Must be the /id/ form:
+    # CORE 13 ignores the option there but returns [] when it is combined
+    # with an ?id= filter (verified live 2026-11-26). Over WS, also ask for
+    # only the two properties used here.
+    my $qs = 'extra.retrieve_children=false';
+    $qs .= '&extra.retrieve_user_props=false&extra.properties=used,available'
+        if _transport($scfg) eq 'ws';
+    my $ds = _api($scfg, 'GET', "/pool/dataset/id/$enc?$qs");
     die "Pool dataset '$pool_name' not found on $scfg->{truenas_host}\n"
         unless ref($ds) eq 'HASH' && ($ds->{name} // '') eq $pool_name;
 
