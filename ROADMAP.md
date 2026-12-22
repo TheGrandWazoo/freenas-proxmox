@@ -311,6 +311,30 @@ Source reviews after v4.0.4 showed that the #310 fix does not reduce middleware 
 
 ---
 
+## Released — v4.0.6 (Storage API 16)
+
+**Released:** 2026-12-22  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.0.6
+
+`libpve-storage-perl` 9.1.12 (PVE 9.2.21) moved to storage API 16, and PVE warns on every command about a plugin that declares any other version. The plugin now declares the node's own version within 12–16, so older PVE 9 nodes keep loading it and PVE 8 still refuses it. API 17 exists upstream (new volume types, property isolation). It needs a review before the cap is raised. `rename_volume` (Reassign disk) is still not implemented.
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.2.21 (`libpve-storage-perl` 9.1.13) |
+| TrueNAS SCALE | 25.04.2.6, 25.10.6 (WebSocket transport) |
+| TrueNAS CORE | 13.0-U6.8 (REST transport) |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#308](https://github.com/TheGrandWazoo/freenas-proxmox/issues/308) | `api()` returns the node's APIVER within 12–16; API 16 name/format helpers; `volume_snapshot_info` `timestamp` | 25cf1c4 |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.
