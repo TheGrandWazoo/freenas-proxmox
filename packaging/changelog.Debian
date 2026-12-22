@@ -1,3 +1,15 @@
+truenas-proxmox (4.0.5-1) trixie; urgency=medium
+
+  * On ENOTAUTHENTICATED, drop the cached WebSocket, log in again and
+    retry the call once, instead of failing every call until the daemon
+    restarts (#319)
+  * list_images fetches only the storage's zvol parent and its direct
+    children instead of every zvol on every pool (#317)
+  * status() uses zfs.resource.query on SCALE 25.10+, which reads only
+    the pool root instead of walking every dataset (#316)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Tue, 22 Dec 2026 00:00:00 +0000
+
 truenas-proxmox (4.0.4-1) trixie; urgency=medium
 
   * status() queries only the pool root (extra.retrieve_children=false),

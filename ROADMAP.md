@@ -285,6 +285,32 @@ TrueNAS closes idle WebSockets after 30–60 s, and long-lived PVE daemons reuse
 
 ---
 
+## Released — v4.0.5 (SCALE 25.10 dataset-walk fixes)
+
+**Released:** 2026-12-22  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.0.5
+
+Source reviews after v4.0.4 showed that the #310 fix does not reduce middleware work on SCALE 25.10: `pool.dataset.query` walks every dataset whenever it has a filter. `list_images`, which PVE calls on every disk create, also read every zvol on every pool on all versions. v4.0.5 fixes both, and the WebSocket re-login bug (#319) found while upgrading the lab cluster to 4.0.4. Whether `status()` should report the configured dataset instead of the pool root is still open (#318).
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.2.21 |
+| TrueNAS SCALE | 25.04.2.6, 25.10.6 (WebSocket transport) |
+| TrueNAS CORE | 13.0-U6.8 (REST transport) |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#319](https://github.com/TheGrandWazoo/freenas-proxmox/issues/319) | Drop the cached WebSocket, log in again and retry once on `ENOTAUTHENTICATED` | e706f43 |
+| [#317](https://github.com/TheGrandWazoo/freenas-proxmox/issues/317) | `list_images` fetches only the storage's zvol parent and its direct children | 63a7e48 |
+| [#316](https://github.com/TheGrandWazoo/freenas-proxmox/issues/316) | `status()` uses `zfs.resource.query` on SCALE 25.10+, and only `used`/`available` on 25.04 | 86c15fc |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.

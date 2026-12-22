@@ -8,7 +8,11 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.0.5
+## [4.0.5] — 2026-12-22
+
+Lighter dataset queries on SCALE 25.10 and on every disk create, plus a
+WebSocket re-login fix. No config changes. Milestone: *v4.0.5 — SCALE 25.10
+dataset-walk fixes*.
 
 ### Fixed
 - **A WebSocket connection that lost its login stayed cached, so every call
@@ -41,6 +45,19 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   reports that the method does not exist. On SCALE 25.04 it now also asks for
   only those two properties. REST (CORE, SCALE 24.10) is unchanged. The
   numbers are the same. Lab: SCALE 25.10 34 → 12 ms per call.
+
+### Verified
+- Each fix was tested as a dev build on pve01 (PVE 9.2.21) against all four
+  lab storages: SCALE 25.04 (WebSocket, single-path and multipath), SCALE
+  25.10 (WebSocket) and CORE 13.0-U6.8 (REST).
+  - #319: after `auth.logout` on the cached connection, the next `status()`
+    logged in again and succeeded (12/12, on 25.04 and 25.10).
+  - #317: `list_images` output was identical to 4.0.4 on all four storages.
+    The VM cycle (create, second disk, offline and online resize, start,
+    destroy) passed 40/40.
+  - #316: the VM cycle passed 52/52. A 10.5 h soak under normal `pvestatd`
+    polling logged no plugin errors and no slow status updates. `pvesm status`
+    numbers matched 4.0.4, and `pvestatd` memory matched nodes on 4.0.4.
 
 ---
 

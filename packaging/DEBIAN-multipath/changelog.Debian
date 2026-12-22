@@ -1,3 +1,11 @@
+truenas-proxmox-multipath (4.0.5-1) trixie; urgency=medium
+
+  * Version bump to match truenas-proxmox 4.0.5; WebSocket re-login,
+    list_images scope and status() fixes inherited from TrueNAS.pm
+    (#319, #317, #316)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Tue, 22 Dec 2026 00:00:00 +0000
+
 truenas-proxmox-multipath (4.0.4-1) trixie; urgency=medium
 
   * Version bump to match truenas-proxmox 4.0.4; status() polling and
