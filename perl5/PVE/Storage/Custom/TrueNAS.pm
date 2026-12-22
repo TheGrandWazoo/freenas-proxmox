@@ -354,8 +354,22 @@ sub _api_rest {
 #   reconnect and login takes 1-4 s, and the ping also resets TrueNAS's idle
 #   timer. It also catches half-open connections, where nothing ever becomes
 #   readable.
+# - TrueNAS sends each JSON-RPC reply as one frame, and Protocol::WebSocket
+#   refuses frames over 64 KiB by default. An unfiltered iscsi.extent.query
+#   passes that at about 140 extents on one host (#328), so the client is
+#   built with $ws_max_payload instead.
 my $ws_ping_after   = 10;
 my $ws_ping_timeout = 5;
+my $ws_max_payload  = 64 * 1024 * 1024;
+
+# Builds the WebSocket protocol client for $host (no I/O; see above).
+sub _ws_client {
+    my ($host) = @_;
+    return Protocol::WebSocket::Client->new(
+        url              => "wss://$host/api/current",
+        max_payload_size => $ws_max_payload,
+    );
+}
 
 # Closes and forgets the cached connection for $host, if any.
 sub _ws_drop {
@@ -421,7 +435,14 @@ sub _ws_pump {
         _ws_drop($host);
         die "TrueNAS WebSocket connection to $host closed unexpectedly during $what\n";
     }
-    $client->read($buf);
+
+    # A frame the client refuses (too big, malformed) leaves its parser
+    # partway through the stream, so the connection can't be reused.
+    unless (eval { $client->read($buf); 1 }) {
+        my $err = $@;
+        _ws_drop($host);
+        die $err;
+    }
     return;
 }
 
@@ -450,7 +471,7 @@ sub _ws_connect {
 
     my $handshake_done = 0;
     my @inbound;
-    my $client = Protocol::WebSocket::Client->new(url => "wss://$host/api/current");
+    my $client = _ws_client($host);
     $client->on(write => sub {
         my (undef, $buf) = @_;
         # A peer reset must surface as a closed connection (which read-only
