@@ -60,6 +60,9 @@ sub _route {
             my ($t) = grep { $_->{id} == $1 } @{ $db->{targets} // [] };
             return $t;
         }
+        if ($path =~ m{^/zfs/snapshot\?dataset=([^&]+)}) {
+            return $db->{snapshots}{ URI::Escape::uri_unescape($1) } // [];
+        }
         if ($path =~ m{^/pool/dataset/id/([^?]+)}) {
             my $name = URI::Escape::uri_unescape($1);
             return $db->{datasets}{$name};

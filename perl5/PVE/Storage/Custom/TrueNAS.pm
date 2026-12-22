@@ -65,8 +65,40 @@ my $state = {};
 
 # ── Plugin identity ───────────────────────────────────────────────────────────
 
-sub api  { return 15; }
+# Highest PVE storage API this plugin implements and has been checked against
+# (ApiChangeLog). Raise it only after reviewing the new version's changes.
+sub MAX_STORAGE_API { return 16; }
+
+# Lowest API this plugin can run on: 12 added qemu_blockdev_options(), which
+# PVE 9 uses for every disk. PVE 8 is at 11 and must keep refusing the plugin.
+sub MIN_STORAGE_API { return 12; }
+
+# PVE rejects a plugin whose api() is above the node's APIVER and warns on
+# anything other than APIVER itself (#308). So claim the node's own version,
+# capped at the highest one we implement: no warning on current nodes, and
+# still loadable on older PVE 9 nodes. Every version from 12 to 16 is a
+# backward compatible bump. Below 12 (PVE 8), claim 12 so PVE refuses to load
+# the plugin, as it did with the old fixed value. PVE::Storage is always
+# loaded when it calls api(); the fallback only applies off-host (unit tests).
+sub api {
+    my $apiver = PVE::Storage->can('APIVER') ? PVE::Storage::APIVER() : MAX_STORAGE_API();
+    return MIN_STORAGE_API() if $apiver < MIN_STORAGE_API();
+    return $apiver < MAX_STORAGE_API() ? $apiver : MAX_STORAGE_API();
+}
+
 sub type { return 'truenas'; }
+
+# Storage API 16 name/format helpers. Our volumes are always raw zvols named
+# without a file extension (vm-N-disk-M, vm-N-cloudinit, vm-N-state-*), like
+# PVE's own ZFS-over-iSCSI plugin. The base Plugin versions assume file names
+# with an extension; these overrides keep a base-class volname_for_format()
+# from appending ".raw" or treating our names as invalid.
+sub FORMAT_EXTENSION { return { raw => '' }; }
+
+sub get_parsed_format {
+    my ($class, $name) = @_;
+    return ($class->parse_volname($name))[6];    # dies for names we don't own
+}
 
 sub plugindata {
     return {
@@ -1396,7 +1428,7 @@ sub volume_rollback_is_possible {
     $blockers //= [];
     my $found;
 
-    for my $name (sort { $snaps->{$a}{creation_time} <=> $snaps->{$b}{creation_time} }
+    for my $name (sort { $snaps->{$a}{timestamp} <=> $snaps->{$b}{timestamp} }
                   keys %$snaps) {
         if ($name eq $snap) {
             $found = 1;
@@ -1414,7 +1446,10 @@ sub volume_rollback_is_possible {
 }
 
 # Returns a hashref of snapshots for $volname, keyed by snapshot name:
-#   { 'snapname' => { id => 'pool/vol@snapname', creation_time => $epoch }, ... }
+#   { 'snapname' => { id => 'pool/vol@snapname', timestamp => $epoch }, ... }
+# `timestamp` is the key PVE documents (Plugin.pm, API 15 clarification).
+# `creation_time` is the name this plugin used before 4.0.6; it is kept so
+# nothing that read it breaks.
 sub volume_snapshot_info {
     my ($class, $scfg, $storeid, $volname) = @_;
 
@@ -1429,7 +1464,11 @@ sub volume_snapshot_info {
         my $name  = $s->{snapshot_name}
             // do { (my $n = $s->{id} // '') =~ s/^.*@//; $n };
         my $ctime = $s->{properties}{creation}{rawvalue} // 0;
-        $result{$name} = { id => $s->{id}, creation_time => int($ctime) };
+        $result{$name} = {
+            id            => $s->{id},
+            timestamp     => int($ctime),
+            creation_time => int($ctime),
+        };
     }
 
     return \%result;
