@@ -1,3 +1,11 @@
+truenas-proxmox (4.1.0-1) trixie; urgency=medium
+
+  * Reassign a disk to another VM (Reassign Owner, qm disk move
+    --target-vmid) on TrueNAS SCALE 25.10+: rename_volume moves the zvol
+    and its iSCSI LUN to the target VM's target, with rollback (#327)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Wed, 23 Dec 2026 00:00:00 +0000
+
 truenas-proxmox (4.0.7-1) trixie; urgency=medium
 
   * Accept WebSocket replies up to 64 MiB instead of the library's 64 KiB

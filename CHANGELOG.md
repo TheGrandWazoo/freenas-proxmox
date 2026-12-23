@@ -8,8 +8,9 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.1.0
+## [4.1.0] — 2026-12-23
 
+Reassign a disk to another VM, on TrueNAS SCALE 25.10+. No config changes.
 Milestone: *v4.1.0 — Reassign disk*.
 
 ### Added
@@ -29,6 +30,20 @@ Milestone: *v4.1.0 — Reassign disk*.
   VM already had a session to its target, `activate_volume` logged in (session
   exists) but did not rescan, so the new LUN never appeared. It now rescans
   the target after login.
+
+### Verified
+- On pve01 (PVE 9.2.21) with a dev build, on SCALE 25.10.6, reassign passed
+  20/20:
+  - between stopped VMs, and onto a running VM, where it was hotplugged;
+  - the VM's last disk, after which its target was removed;
+  - and back to the first VM.
+  Data markers written before each reassign were intact afterwards, and
+  nothing was left on TrueNAS after destroy.
+- On SCALE 25.04.2.6 and CORE 13.0-U6.8, reassign was refused with PVE's
+  usual message, and neither the VM configs nor TrueNAS changed (8/8).
+- The regular VM cycle passed 60/60 on all four lab storages, including
+  hotplugging a disk into a running VM on multipath (25.04). A multipath
+  reassign was not tested live: the lab has no multipath storage on 25.10.
 
 ---
 
