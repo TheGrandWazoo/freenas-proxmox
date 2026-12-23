@@ -1,3 +1,11 @@
+truenas-proxmox-multipath (4.1.0-1) trixie; urgency=medium
+
+  * Reassign disk (#327): flush the old WWID map before the rename, and
+    rescan an already logged-in target in activate_volume so a LUN added
+    to a running VM's target appears
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Wed, 23 Dec 2026 00:00:00 +0000
+
 truenas-proxmox-multipath (4.0.7-1) trixie; urgency=medium
 
   * Version bump to match truenas-proxmox 4.0.7; WebSocket large-reply

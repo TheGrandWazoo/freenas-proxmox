@@ -358,6 +358,30 @@ The WebSocket library caps each message at 64 KiB by default, and TrueNAS sends 
 
 ---
 
+## Released — v4.1.0 (Reassign disk)
+
+**Released:** 2026-12-23  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.1.0
+
+**Disk Action → Reassign Owner** and `qm disk move --target-vmid` now work without copying data. Each VM has its own iSCSI target, so a reassign deletes the disk's extent, renames the zvol, maps a new extent on the target VM's target, and rolls back in reverse on failure. Only TrueNAS SCALE 25.10+ has a public rename call (`pool.dataset.rename`), so the feature is version-gated. CORE, SCALE 24.10 and 25.04 keep PVE's refusal. That call needs `force` and checks nothing with it, so the plugin does its own checks first. A multipath reassign is covered by unit tests only, because the lab has no 25.10 multipath storage.
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.2.21 (`libpve-storage-perl` 9.1.13) |
+| TrueNAS SCALE | 25.10.6 (reassign), 25.04.2.6 (refused, regression cycle incl. multipath) |
+| TrueNAS CORE | 13.0-U6.8 (refused, regression cycle) |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#327](https://github.com/TheGrandWazoo/freenas-proxmox/issues/327) | `rename_volume` (Reassign disk) on SCALE 25.10+; multipath flush before rename and rescan on activate | 740be48 |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.
