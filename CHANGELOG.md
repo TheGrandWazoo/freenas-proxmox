@@ -8,6 +8,22 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.0.7
+
+Milestone: *v4.0.7 — WebSocket large replies*.
+
+### Fixed
+- **WebSocket replies over 64 KiB failed with "Payload is too big"** (#328).
+  The WebSocket library's default limit is 64 KiB per message, and TrueNAS
+  sends each reply as one message. The unfiltered iSCSI extent list passes
+  that at about 140 extents on one TrueNAS host, after which every call that
+  looks up a disk's extent failed on SCALE 25.04+. The limit is now 64 MiB.
+  A message that is still refused now also drops the connection, because
+  the library's parser is left partway through the stream. REST hosts (CORE,
+  SCALE before 25.04) were not affected.
+
+---
+
 ## [4.0.6] — 2026-12-22
 
 Storage API 16: no more "older storage API" warning on PVE 9.2.21. No config

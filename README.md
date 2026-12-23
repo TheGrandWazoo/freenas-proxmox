@@ -705,6 +705,18 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 
 **On 4.0.5 and earlier:** safe to ignore, or upgrade. If the warning comes back after a future PVE update, PVE has moved past version 16, and the plugin needs a review for that version; please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues/new).
 
+### `Payload is too big. Deny big message (...) or increase max_payload_size (65536)` (4.0.6 and earlier)
+
+**Symptom:** on TrueNAS SCALE 25.04+, starting a VM, removing a disk, and (with multipath) activating or deactivating a disk all fail, on every storage that uses the same TrueNAS host, with:
+
+```
+Payload is too big. Deny big message (70123) or increase max_payload_size (65536) at /usr/share/perl5/Protocol/WebSocket/Frame.pm line 182.
+```
+
+**Cause:** the WebSocket library refuses any single message over 64 KiB by default, and TrueNAS sends each reply as one message. To find a disk's iSCSI extent the plugin reads the whole extent list of the TrueNAS host, at about 450 bytes per extent. So once a host has about 140 extents, from any storage or any other iSCSI client, that reply is too big. CORE and SCALE before 25.04 use REST and are not affected. **Fixed in v4.0.7** ([#328](https://github.com/TheGrandWazoo/freenas-proxmox/issues/328)): the plugin accepts replies up to 64 MiB.
+
+**On 4.0.6 and earlier:** upgrade. To see how close a host is, count its extents in the TrueNAS UI (**Shares → Block (iSCSI) → Extents**).
+
 ### Filing a Bug Report
 
 Please use the [GitHub issue tracker](https://github.com/TheGrandWazoo/truenas-proxmox/issues) and include the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include relevant log lines from `syslog` (search for `FreeNAS::`).
