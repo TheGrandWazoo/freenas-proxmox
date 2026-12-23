@@ -382,6 +382,14 @@ The WebSocket library caps each message at 64 KiB by default, and TrueNAS sends 
 
 ---
 
+## Planned — v4.2.0 (status() reports the storage dataset)
+
+**Decided:** 2026-12-23 (Kevin Adams). **ADR:** [ADR-016](.claude/cos/adrs/ADR-016-status-reports-storage-dataset.md). **Issue:** [#318](https://github.com/TheGrandWazoo/freenas-proxmox/issues/318).
+
+Until now `status()` reported the pool root, so PVE's "used" counted every other dataset on the pool, and a quota on the storage's dataset was ignored. From v4.2.0 it reports the dataset the zvols live in (`truenas_pool[/truenas_dataset]`), like PVE's own ZFS plugins. There is no opt-in setting. It is a minor release because the numbers users see change on upgrade, though no configuration changes are needed.
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.
