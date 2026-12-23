@@ -9,6 +9,7 @@
 5. [API Flow — TrueNAS WebSocket JSON-RPC 2.0 (v4.0.0+)](#5-api-flow--truenas-websocket-json-rpc-20-v400)
 6. [alloc_image Deep Dive](#6-alloc_image-deep-dive)
 7. [free_image Deep Dive](#7-free_image-deep-dive)
+   - 7a. [rename_volume Deep Dive](#7a-rename_volume-deep-dive-v410-scale-2510-only)
 8. [Build Pipeline and Version/Channel Routing](#8-build-pipeline-and-versionchannel-routing)
 9. [Debugging Guide](#9-debugging-guide)
 10. [Multipath Storage Type (`truenas-multipath`)](#10-multipath-storage-type-truenas-multipath)
@@ -334,6 +335,7 @@ endpoint table onto its JSON-RPC equivalent:
 | `POST /service/reload` | `service.reload` |
 | `GET`/`POST /pool/dataset` | `pool.dataset.query` / `.create` |
 | `GET`/`DELETE /pool/dataset/id/{id}` | `pool.dataset.query` (id-filtered) / `.delete` — `[id, {recursive,force}]` |
+| `POST /pool/dataset/id/{id}/rename` | `pool.dataset.rename` — `(id, {new_name, recursive, force})`, SCALE 25.10+ only (§7a) |
 | `GET`/`POST /zfs/snapshot` | `zfs.snapshot.query` / `.create` |
 | `DELETE /zfs/snapshot/id/{id}` | `zfs.snapshot.delete` |
 | `POST /zfs/snapshot/rollback` | `zfs.snapshot.rollback` — positional `(id, options)` |
@@ -455,6 +457,50 @@ _api($scfg, 'DELETE', "/pool/dataset/id/$enc", { recursive => JSON::true });
 ```
 
 `recursive=true` handles any ZFS snapshots under the zvol. Zvol deletion is last — if it fails, the error propagates after extent and targetextent are already cleaned up.
+
+---
+
+## 7a. rename_volume Deep Dive (v4.1.0+, SCALE 25.10+ only)
+
+`rename_volume($class, $scfg, $storeid, $source_volname, $target_vmid, $target_volname)` backs **Disk Action → Reassign Owner** and `qm disk move <vmid> <disk> --target-vmid <N>` ([#327](https://github.com/TheGrandWazoo/freenas-proxmox/issues/327)). PVE calls it under `cluster_lock_storage`, with the source VM stopped or the disk unused (`unusedN`), and only after `volume_has_feature('rename')` returned true.
+
+### Why it is version-gated
+
+Only TrueNAS SCALE 25.10 has a public zvol rename call, `pool.dataset.rename(id, {new_name, recursive, force})`. CORE 13, SCALE 24.10 and 25.04 have none (checked live). `volume_has_feature('rename')` is true only for `vm-<id>-disk-<n>` images (not snapshots, base images, cloud-init or RAM state) on a host where `_has_dataset_rename()` sees 25.10+. Everywhere else PVE refuses before calling the plugin, with *Storage does not support moving of this disk to another VM*.
+
+`pool.dataset.rename` refuses unless `force` is true, and with `force` it does **no** in-use check (middleware 25.10 `plugins/pool_/dataset.py`). So the plugin runs its own checks before changing anything:
+
+- the source zvol exists, and the target zvol name is free;
+- no iSCSI extent already has the target name;
+- no extent other than the plugin's own points at the source zvol.
+
+### Steps
+
+Each VM has its own target (§2), so a reassign has to move the LUN as well as rename the zvol:
+
+1. **Unmap and delete the source extent.** `DELETE /iscsi/targetextent/id/<id>` (force) for each mapping, then `DELETE /iscsi/extent/id/<id>` (force). The zvol is kept.
+2. **Rename the zvol.** `POST /pool/dataset/id/<enc>/rename` → `pool.dataset.rename` with `force: true`, `recursive: false`. ZFS snapshots move with the zvol.
+3. **Map it on the target VM.** `POST /iscsi/extent` on `zvol/<new path>`, `_resolve_vm_target($target_vmid)` (creating `proxmox-vm-<N>` if needed), then `POST /iscsi/targetextent` on the next free LUN.
+4. **Remove the source VM's target** if that was its last disk (`_maybe_cleanup_vm_target`), then reload iSCSI.
+
+The order is deliberate: by step 2, no extent of ours points at the zvol any more. Updating the extent in place instead (`iscsi.extent.update` with a new `disk`) would keep the NAA, but it would rename a zvol that SCST still has open.
+
+### Rollback on Failure
+
+Every step pushes an undo closure. On failure they run in reverse, each in its own `eval`, so one failed undo does not stop the rest, and then the original error is raised:
+
+| Failed at | Undone |
+|---|---|
+| deleting the source extent | mappings removed so far are restored on the same extent, target and LUN |
+| rename | source extent recreated on the original zvol, mapped on the source target (same LUN if still free) |
+| new extent | zvol renamed back, then the source extent recreated and mapped |
+| new mapping | new extent deleted, zvol renamed back, source restored; an empty target created for the target VM is removed |
+
+A recreated extent gets a new NAA, so on multipath the disk comes back with a new WWID. That is harmless because the disk is not in use.
+
+### Multipath
+
+`TrueNASMultipath::rename_volume` first flushes this node's `/dev/mapper/<old wwid>` map (`multipath -f`). If the flush fails, the disk is still open on this node, so it stops before any change. It then calls the base class. The disk comes back with a new extent, so a new WWID, and `activate_volume` rescans the target (`iscsiadm -m node -T <iqn> -R`). A reassigned LUN therefore shows up even when the target VM is running and already has a session to its target.
 
 ---
 

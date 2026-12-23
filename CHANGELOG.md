@@ -8,6 +8,30 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.1.0
+
+Milestone: *v4.1.0 — Reassign disk*.
+
+### Added
+- **Reassign a disk to another VM** (#327): **Disk Action → Reassign Owner**
+  and `qm disk move <vmid> <disk> --target-vmid <N>` now work on TrueNAS
+  SCALE 25.10+, without copying data. The plugin removes the disk's iSCSI
+  extent, renames the zvol (`pool.dataset.rename`), then maps a new extent on
+  the target VM's target. It removes the source VM's target if that was its
+  last disk. A failure at any step is undone in reverse. CORE, SCALE 24.10 and
+  25.04 have no public rename call, so PVE keeps refusing there, as before
+  ("Storage does not support moving of this disk to another VM"). Applies to
+  `truenas-proxmox-multipath` as well: it flushes the disk's old multipath map
+  first, because the new extent has a new WWID.
+
+### Fixed
+- **Multipath: a disk added to a running VM could stay invisible.** When the
+  VM already had a session to its target, `activate_volume` logged in (session
+  exists) but did not rescan, so the new LUN never appeared. It now rescans
+  the target after login.
+
+---
+
 ## [4.0.7] — 2026-12-23
 
 Fixes WebSocket replies over 64 KiB on SCALE 25.04+. No config changes.
