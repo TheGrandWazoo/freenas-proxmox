@@ -48,9 +48,20 @@ sub _route {
     push @{ $self->{calls} }, [ $method, $path, $data ];
     my $db = $self->{db};
 
+    # fail => [ [ qr/^POST \/iscsi\/extent$/, 'boom' ], ... ]: each entry makes
+    # the first matching call die once, then is used up.
+    for my $i (0 .. $#{ $db->{fail} // [] }) {
+        my ($re, $msg) = @{ $db->{fail}[$i] };
+        next unless "$method $path" =~ $re;
+        splice @{ $db->{fail} }, $i, 1;
+        die "$msg\n";
+    }
+
     if ($method eq 'GET') {
         return { basename => 'iqn.2005-10.org.freenas.ctl' } if $path eq '/iscsi/global';
         return $db->{extents} // [] if $path eq '/iscsi/extent';
+        return $db->{targets} // [] if $path eq '/iscsi/target';
+        return $db->{portals} // [] if $path eq '/iscsi/portal';
 
         if ($path =~ m{^/iscsi/targetextent\?(extent|target)=(\d+)$}) {
             my ($field, $id) = ($1, $2);
@@ -69,7 +80,16 @@ sub _route {
         }
     }
 
-    return if $method eq 'DELETE' || $method eq 'POST' || $method eq 'PUT';
+    # Creates answer with a fresh id (the db is not changed).
+    return { id => 100 + ++$self->{next_id} } if $method eq 'POST';
+
+    # Deleting an iSCSI row removes it, so later queries see the change.
+    if ($method eq 'DELETE' && $path =~ m{^/iscsi/(target|targetextent|extent)/id/(\d+)$}) {
+        my ($table, $id) = ("${1}s", $2);
+        $db->{$table} = [ grep { $_->{id} != $id } @{ $db->{$table} // [] } ];
+        return;
+    }
+    return if $method eq 'DELETE' || $method eq 'PUT';
 
     die "MockTrueNAS: unhandled $method $path\n";
 }

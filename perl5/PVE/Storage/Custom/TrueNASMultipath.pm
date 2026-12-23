@@ -146,6 +146,29 @@ sub volume_resize {
     return $new_kb;
 }
 
+# ── rename_volume — flush the source map, then reassign (#327) ────────────────
+
+# The base class replaces the extent, so the disk comes back with a new NAA
+# and a new WWID. Flush this node's map of the old WWID first: a map left
+# behind would point at a LUN that no longer exists. If the flush fails the
+# disk is still open here, so stop before changing anything.
+sub rename_volume {
+    my ($class, $scfg, $storeid, $source_volname, @rest) = @_;
+
+    PVE::Storage::Custom::TrueNAS::_resolve_token($storeid, $scfg);
+
+    my $ext  = PVE::Storage::Custom::TrueNAS::_find_extent($scfg, $source_volname);
+    my $wwid = $ext ? _naa_to_wwid($ext->{naa}) : undef;
+    if ($wwid && -b "/dev/mapper/$wwid") {
+        system('multipath', '-f', $wwid) == 0
+            or die "rename_volume: multipath device /dev/mapper/$wwid for '$source_volname' "
+                 . "is still in use on this node — stop the VM or detach the disk first\n";
+        PVE::Storage::Custom::TrueNAS::_log('info', "multipath rename: flushed $wwid");
+    }
+
+    return $class->SUPER::rename_volume($scfg, $storeid, $source_volname, @rest);
+}
+
 # ── qemu_blockdev_options — delegate to Plugin.pm (host_device for /dev/mapper) ─
 
 # TrueNAS.pm overrides qemu_blockdev_options to return an iscsi:// blockdev —
@@ -200,6 +223,11 @@ sub activate_volume {
             die "iscsiadm login to $portal failed (rc=$rc): $out\n";
         }
     }
+
+    # An existing session (rc 15 above: the VM already has another disk on
+    # this target) does not pick up a LUN added since login, such as a disk
+    # reassigned to a running VM (#327). Rescan the target's sessions.
+    _iscsiadm('-m', 'node', '-T', $iqn, '-R');
 
     # Signal multipathd to pick up the new sessions. Don't call multipath(8)
     # directly — that conflicts with a running multipathd daemon.

@@ -36,6 +36,7 @@ This plugin is a native `PVE::Storage::Custom` type — Proxmox discovers it aut
 - Per-VM iSCSI targets (`proxmox-vm-<vmid>`) — removing one disk never affects other VMs
 - Automatic rollback when operations fail (no dangling iSCSI extents)
 - Disk resize, including on a running VM. Cloud-init drives are supported (v4.0.2+).
+- Reassign a disk to another VM (**Disk Action → Reassign Owner**, `qm disk move --target-vmid`) without copying data, on TrueNAS SCALE 25.10+ (v4.1.0+)
 - Supports TrueNAS CORE 13.x and TrueNAS SCALE 24.10–25.10
 
 ---
@@ -716,6 +717,20 @@ Payload is too big. Deny big message (70123) or increase max_payload_size (65536
 **Cause:** the WebSocket library refuses any single message over 64 KiB by default, and TrueNAS sends each reply as one message. To find a disk's iSCSI extent the plugin reads the whole extent list of the TrueNAS host, at about 450 bytes per extent. So once a host has about 140 extents, from any storage or any other iSCSI client, that reply is too big. CORE and SCALE before 25.04 use REST and are not affected. **Fixed in v4.0.7** ([#328](https://github.com/TheGrandWazoo/freenas-proxmox/issues/328)): the plugin accepts replies up to 64 MiB.
 
 **On 4.0.6 and earlier:** upgrade. To see how close a host is, count its extents in the TrueNAS UI (**Shares → Block (iSCSI) → Extents**).
+
+### `Storage does not support moving of this disk to another VM` (Reassign Owner)
+
+**Symptom:** **Disk Action → Reassign Owner**, or `qm disk move <vmid> <disk> --target-vmid <N>`, fails with this message. The disk is not touched.
+
+**Cause:** reassigning renames the zvol (`vm-<old>-disk-N` → `vm-<new>-disk-M`) and moves its iSCSI LUN to the new VM's target. Only TrueNAS SCALE 25.10 and newer has a public API call to rename a zvol. **Since v4.1.0** ([#327](https://github.com/TheGrandWazoo/freenas-proxmox/issues/327)) the plugin supports it there. On TrueNAS CORE, SCALE 24.10 and SCALE 25.04, and on plugin 4.0.7 and earlier, PVE refuses it with this message.
+
+**What to do:**
+- Upgrade the plugin to 4.1.0+ and TrueNAS to SCALE 25.10+, or
+- use **Move Disk** to a different storage, then assign it there, which copies the data.
+
+Reassign also needs the source VM stopped, or the disk detached (`unusedN`), and the disk must not be used by a snapshot. PVE checks both and prints its own message.
+
+**If a reassign fails partway**, the plugin undoes every step in reverse, and the disk ends up on the source VM under its old name. The task log shows `rename_volume: failed — rolling back`. If a rollback step also fails, it logs `rename_volume rollback step failed`. In that case, check under **Shares → Block (iSCSI)** on TrueNAS that the zvol has exactly one extent, mapped on `proxmox-vm-<source vmid>`.
 
 ### Filing a Bug Report
 

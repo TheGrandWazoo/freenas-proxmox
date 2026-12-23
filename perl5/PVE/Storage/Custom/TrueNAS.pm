@@ -267,15 +267,22 @@ sub _transport {
     return $transport;
 }
 
-# True if $scfg's host is TrueNAS SCALE 25.10 or newer, where
-# zfs.resource.query exists (#316). Uses the version _transport detected.
-sub _has_zfs_resource_query {
+# True if $scfg's host is TrueNAS SCALE 25.10 or newer (WebSocket transport).
+# Uses the version _transport detected.
+sub _scale_2510_or_newer {
     my ($scfg) = @_;
     return 0 unless _transport($scfg) eq 'ws';
     my ($maj, $min) = ($state->{ $scfg->{truenas_host} }{version} // '') =~ /^TrueNAS-(\d+)\.(\d+)/
         or return 0;
     return ($maj > 25 || ($maj == 25 && $min >= 10)) ? 1 : 0;
 }
+
+# zfs.resource.query exists from SCALE 25.10 (#316).
+sub _has_zfs_resource_query { my ($scfg) = @_; return _scale_2510_or_newer($scfg); }
+
+# pool.dataset.rename exists from SCALE 25.10 (#327). CORE 13, SCALE 24.10
+# and 25.04 have no public rename call (checked live 2026-12-22).
+sub _has_dataset_rename { my ($scfg) = @_; return _scale_2510_or_newer($scfg); }
 
 # Make a TrueNAS REST API v2.0 call.
 # Dies with a descriptive message on HTTP error.
@@ -693,6 +700,11 @@ sub _api_ws {
             push @filter, [ 'type', '=', $q{type} ] if defined $q{type};
             $params = [\@filter, _ws_query_opts(\%q)];
         }
+
+    } elsif ($base =~ m{^/pool/dataset/id/(.+)/rename$}) {
+        # SCALE 25.10+ only (#327). The id is URI-escaped, so it holds no "/".
+        $rpc_method = 'pool.dataset.rename';
+        $params     = [uri_unescape($1), $data];
 
     } elsif ($base =~ m{^/pool/dataset/id/(.+)$}) {
         my $id = uri_unescape($1);
@@ -1176,6 +1188,173 @@ sub free_image {
     return;
 }
 
+# Reassign a disk to another VM (#327): GUI "Reassign Owner", or
+# `qm disk move <vmid> <disk> --target-vmid <N>`. PVE calls this under
+# cluster_lock_storage, with the source VM stopped or the disk unused, and
+# only when volume_has_feature('rename') is true (SCALE 25.10+).
+#
+# Each VM has its own iSCSI target, so the disk has to move to the target VM's
+# target as well as get a new name. Order:
+#   1. unmap and delete the source extent (the zvol is kept);
+#   2. rename the zvol;
+#   3. create an extent on the new name and map it on the target VM's target;
+#   4. remove the source VM's target if that was its last disk.
+# A failure in 1-3 is rolled back in reverse, so the disk ends up where it
+# started (with a new extent, so a new NAA/WWID).
+#
+# pool.dataset.rename refuses without force, and with force TrueNAS checks
+# nothing (middleware 25.10 pool_/dataset.py). So the checks are ours: the
+# target name must be free, and by step 2 no extent of ours points at the
+# zvol any more.
+sub rename_volume {
+    my ($class, $scfg, $storeid, $source_volname, $target_vmid, $target_volname) = @_;
+    _resolve_token($storeid, $scfg);
+
+    die "rename_volume: TrueNAS host $scfg->{truenas_host} has no dataset rename API "
+      . "(needs TrueNAS SCALE 25.10 or newer)\n"
+        unless _has_dataset_rename($scfg);
+
+    my (undef, undef, $source_vmid, undef, undef, $isBase, $format) =
+        $class->parse_volname($source_volname);
+    die "rename_volume: '$source_volname' is not a VM disk image\n"
+        if $isBase || $source_volname !~ /^vm-\d+-disk-\d+$/;
+
+    $target_volname //= $class->find_free_diskname($storeid, $scfg, $target_vmid, $format);
+    $target_volname = $class->volname_for_format($target_volname, $format, 0)
+        if $class->can('volname_for_format');
+    die "rename_volume: target name '$target_volname' is not a disk of VM $target_vmid\n"
+        unless $target_volname =~ /^vm-\Q$target_vmid\E-disk-\d+$/;
+
+    my $prefix   = _zvol_prefix($scfg);
+    my $src_zvol = "$prefix/$source_volname";
+    my $dst_zvol = "$prefix/$target_volname";
+    my $src_enc  = uri_escape($src_zvol, "^A-Za-z0-9\\-_.~");
+    my $dst_enc  = uri_escape($dst_zvol, "^A-Za-z0-9\\-_.~");
+
+    # Checks before any change. Only the WebSocket transport gets here, where
+    # a missing dataset comes back empty rather than as an error.
+    my $qs     = '?extra.retrieve_children=false&extra.retrieve_user_props=false&extra.properties=volsize';
+    my $src_ds = _api($scfg, 'GET', "/pool/dataset/id/$src_enc$qs");
+    die "rename_volume: source volume '$src_zvol' not found on $scfg->{truenas_host}\n"
+        unless ref($src_ds) eq 'HASH' && ($src_ds->{id} // $src_ds->{name});
+    my $dst_ds = _api($scfg, 'GET', "/pool/dataset/id/$dst_enc$qs");
+    die "target volume '$target_volname' already exists\n"
+        if ref($dst_ds) eq 'HASH' && ($dst_ds->{id} // $dst_ds->{name});
+
+    my $extents = _api($scfg, 'GET', '/iscsi/extent') // [];
+    die "rename_volume: an iSCSI extent named '$target_volname' already exists on "
+      . "$scfg->{truenas_host}\n"
+        if grep { ($_->{name} // '') eq $target_volname } @$extents;
+    my ($src_ext) = grep { ($_->{name} // '') eq $source_volname } @$extents;
+    # Another extent on the same zvol (made outside the plugin) would keep
+    # serving the zvol under a name we are about to change.
+    my @foreign = grep { ($_->{disk} // '') eq "zvol/$src_zvol"
+                         && ($_->{name} // '') ne $source_volname } @$extents;
+    die "rename_volume: zvol '$src_zvol' is also used by iSCSI extent(s) "
+      . join(', ', map { "'$_->{name}'" } @foreign) . "\n"
+        if @foreign;
+
+    my $src_tes = $src_ext
+        ? (_api($scfg, 'GET', "/iscsi/targetextent?extent=$src_ext->{id}") // [])
+        : [];
+    my ($src_te)      = @$src_tes;
+    my $src_target_id = $src_te ? int($src_te->{target}) : undef;
+    my $src_lun       = $src_te ? int($src_te->{lunid})  : undef;
+
+    _log('info', "rename_volume: $source_volname (VM $source_vmid) -> $target_volname (VM $target_vmid)");
+
+    my @undo;    # closures, run in reverse on failure
+    my ($new_extent, $target, $lun_id);
+    eval {
+        # 1. Unmap and delete the source extent. force: the source VM may
+        #    still be running with this disk as unusedN (same as free_image).
+        if ($src_ext) {
+            for my $te (@$src_tes) {
+                _api($scfg, 'DELETE', "/iscsi/targetextent/id/$te->{id}", JSON::true);
+                # Undo while the extent still exists: map it again.
+                push @undo, sub {
+                    _api($scfg, 'POST', '/iscsi/targetextent', {
+                        target => int($te->{target}),
+                        extent => int($src_ext->{id}),
+                        lunid  => int($te->{lunid}),
+                    });
+                };
+            }
+            _api($scfg, 'DELETE', "/iscsi/extent/id/$src_ext->{id}", { force => JSON::true });
+            # The extent is gone: undo now means recreate it and map it again.
+            pop @undo for @$src_tes;
+            push @undo, sub {
+                my $ext = _api($scfg, 'POST', '/iscsi/extent', {
+                    name => $source_volname,
+                    type => 'DISK',
+                    disk => "zvol/$src_zvol",
+                    ro   => JSON::false,
+                });
+                return unless defined $src_target_id;
+                my %used = map { $_->{lunid} => 1 }
+                    @{ _api($scfg, 'GET', "/iscsi/targetextent?target=$src_target_id") // [] };
+                _api($scfg, 'POST', '/iscsi/targetextent', {
+                    target => int($src_target_id),
+                    extent => int($ext->{id}),
+                    lunid  => $used{$src_lun} ? int(_next_lun_id($scfg, $src_target_id)) : int($src_lun),
+                });
+            };
+        }
+
+        # 2. Rename the zvol (snapshots move with it).
+        _api($scfg, 'POST', "/pool/dataset/id/$src_enc/rename", {
+            new_name  => $dst_zvol,
+            recursive => JSON::false,
+            force     => JSON::true,
+        });
+        push @undo, sub {
+            _api($scfg, 'POST', "/pool/dataset/id/$dst_enc/rename", {
+                new_name  => $src_zvol,
+                recursive => JSON::false,
+                force     => JSON::true,
+            });
+        };
+
+        # 3. New extent, mapped on the target VM's target.
+        $new_extent = _api($scfg, 'POST', '/iscsi/extent', {
+            name => $target_volname,
+            type => 'DISK',
+            disk => "zvol/$dst_zvol",
+            ro   => JSON::false,
+        });
+        push @undo, sub {
+            _api($scfg, 'DELETE', "/iscsi/extent/id/$new_extent->{id}", { force => JSON::true });
+        };
+
+        $target = _resolve_vm_target($scfg, $target_vmid);
+        $lun_id = _next_lun_id($scfg, $target->{id});
+        _api($scfg, 'POST', '/iscsi/targetextent', {
+            target => int($target->{id}),
+            extent => int($new_extent->{id}),
+            lunid  => int($lun_id),
+        });
+    };
+
+    if (my $err = $@) {
+        _log('warning', "rename_volume: failed — rolling back: $err");
+        for my $step (reverse @undo) {
+            eval { $step->() };
+            _log('err', "rename_volume rollback step failed: $@") if $@;
+        }
+        # A target created for the target VM in step 3 and left empty.
+        eval { _maybe_cleanup_vm_target($scfg, $target_vmid, $target->{id}) } if $target;
+        _reload_iscsi($scfg);
+        die $err;
+    }
+
+    _maybe_cleanup_vm_target($scfg, $source_vmid, $src_target_id)
+        if defined $src_target_id && $src_target_id != $target->{id};
+    _reload_iscsi($scfg);
+
+    _log('info', "rename_volume: $target_volname ready at lun $lun_id on $target->{iqn}");
+    return "$storeid:$target_volname";
+}
+
 sub list_images {
     my ($class, $storeid, $scfg, $vmid, $fmt, $ids) = @_;
     _resolve_token($storeid, $scfg);
@@ -1380,6 +1559,15 @@ sub volume_has_feature {
 
     my ($vtype, undef, undef, undef, undef, $isBase) = $class->parse_volname($volname);
     my $key = $snapname ? 'snap' : ($isBase ? 'base' : 'current');
+
+    # Reassign to another VM (#327): VM disk images only, and only where
+    # TrueNAS has a public rename call. Elsewhere PVE refuses cleanly with
+    # "Storage does not support moving of this disk to another VM".
+    if ($feature eq 'rename') {
+        return if $key ne 'current' || $volname !~ /^vm-\d+-disk-\d+$/;
+        my $ok = eval { _resolve_token($storeid, $scfg); _has_dataset_rename($scfg) };
+        return $ok ? 1 : undef;
+    }
 
     return 1 if $features->{$feature} && $features->{$feature}{$key};
     return;
