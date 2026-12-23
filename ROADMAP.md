@@ -335,6 +335,29 @@ Source reviews after v4.0.4 showed that the #310 fix does not reduce middleware 
 
 ---
 
+## Released — v4.0.7 (WebSocket large replies)
+
+**Released:** 2026-12-23  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.0.7
+
+The WebSocket library caps each message at 64 KiB by default, and TrueNAS sends each reply as one message. Once a host has about 140 iSCSI extents, the unfiltered extent list goes past that limit, and every disk lookup on SCALE 25.04+ failed. The limit is now 64 MiB, and a refused message drops the connection. REST hosts were not affected.
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.2.21 (`libpve-storage-perl` 9.1.13) |
+| TrueNAS SCALE | 25.04.2.6, 25.10.6 (WebSocket transport) |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#328](https://github.com/TheGrandWazoo/freenas-proxmox/issues/328) | WebSocket replies up to 64 MiB; drop the connection when a read fails | 3126476 |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.

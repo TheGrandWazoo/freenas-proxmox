@@ -8,8 +8,9 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.0.7
+## [4.0.7] — 2026-12-23
 
+Fixes WebSocket replies over 64 KiB on SCALE 25.04+. No config changes.
 Milestone: *v4.0.7 — WebSocket large replies*.
 
 ### Fixed
@@ -21,6 +22,13 @@ Milestone: *v4.0.7 — WebSocket large replies*.
   A message that is still refused now also drops the connection, because
   the library's parser is left partway through the stream. REST hosts (CORE,
   SCALE before 25.04) were not affected.
+
+### Verified
+- On pve01 (PVE 9.2.21), the branch module was loaded with `-I` against
+  SCALE 25.10.6 and 25.04.2.6 over WebSocket. It passed 8/8, including
+  `core.get_methods` replies of 3–4.5 MB. The installed 4.0.6-1 failed the
+  same calls 4/4 with "Payload is too big".
+- A dev build then passed the VM cycle 13/13 on SCALE 25.10 (WebSocket).
 
 ---
 
