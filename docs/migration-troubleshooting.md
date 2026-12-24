@@ -13,7 +13,7 @@ This guide covers problems specific to migrating from v2.x to v3.0. For general 
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `TrueNAS API token not configured` | API key missing from the v3.0 storage config | Edit the storage in Datacenter → Storage and add the API key |
-| `Pool dataset '...' not found` | `truenas_pool` path doesn't exist on TrueNAS | Verify the pool path in the storage config matches exactly what TrueNAS shows |
+| `Storage dataset '...' not found` (4.2.0+) or `Pool dataset '...' not found` (earlier) | `truenas_pool` (plus `truenas_dataset`, if set) path doesn't exist on TrueNAS | Verify the path in the storage config matches exactly what TrueNAS shows |
 | `422 Unprocessable Entity` | API field validation error | Check TrueNAS version compatibility; enable logging (`journalctl -u pvedaemon -f`) for detail |
 | `SSL: certificate verify failed` | `truenas_ssl_verify 1` but certificate is self-signed | Set `truenas_ssl_verify 0` in storage config, or install a valid certificate |
 | `Connection refused` | Wrong host/IP or TrueNAS API not reachable | Verify host from the Proxmox node: `curl -k https://<host>/api/v2.0/system/info` |

@@ -8,6 +8,27 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.2.0
+
+Milestone: *v4.2.0 — status() reports the storage dataset*.
+
+### Changed
+- **The usage PVE shows for a TrueNAS storage is now the storage's own
+  dataset, not the whole pool** (#318, ADR-016). `status()` used to report
+  the pool root, so "used" counted every other dataset on the pool, and a
+  quota or reservation on the storage's dataset was ignored. PVE then
+  offered space that TrueNAS would refuse. It now reports the dataset the
+  zvols live in, `truenas_pool` plus `/truenas_dataset` when set, the same
+  way PVE's own ZFS plugins do. **What you will see after upgrading:**
+  "used" drops if the pool holds other data. With a quota on the dataset,
+  the total becomes the quota instead of the pool size. Without a quota,
+  free space is the same as before. No configuration changes are needed.
+  The error for a missing path is now `Storage dataset '<path>' not found`
+  (was `Pool dataset '<pool>' not found`), and the full path must exist,
+  not only the pool.
+
+---
+
 ## [4.1.0] — 2026-12-23
 
 Reassign a disk to another VM, on TrueNAS SCALE 25.10+. No config changes.

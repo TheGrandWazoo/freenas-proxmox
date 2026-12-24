@@ -732,6 +732,18 @@ Reassign also needs the source VM stopped, or the disk detached (`unusedN`), and
 
 **If a reassign fails partway**, the plugin undoes every step in reverse, and the disk ends up on the source VM under its old name. The task log shows `rename_volume: failed — rolling back`. If a rollback step also fails, it logs `rename_volume rollback step failed`. In that case, check under **Shares → Block (iSCSI)** on TrueNAS that the zvol has exactly one extent, mapped on `proxmox-vm-<source vmid>`.
 
+### Storage usage changed after upgrading to 4.2.0 (lower "used", or total = quota)
+
+**Symptom:** after upgrading to 4.2.0, a TrueNAS storage shows less space used, or a smaller total, than before. The usage graph has a step at the upgrade.
+
+**Cause:** this is intended ([#318](https://github.com/TheGrandWazoo/freenas-proxmox/issues/318)). Up to 4.1.0 the plugin reported the whole **pool**: "used" counted every dataset on the pool (shares, other storages, snapshots elsewhere), and a quota on the storage's dataset was ignored. Since 4.2.0 it reports the **dataset the storage's disks live in** (`truenas_pool`, plus `/truenas_dataset` if set), as PVE's own ZFS plugins do.
+- **"Used"** is now only this storage's zvols, with their snapshots and reservations.
+- **Total and free:** with a quota or reservation on that dataset, the total is the quota, and free is what is left of it. PVE then stops offering space TrueNAS would refuse. Without one, free space is the same as before.
+
+**To check the numbers:** in TrueNAS, open **Datasets** and select the storage's dataset. Its *Used* and *Available* are what PVE now shows.
+
+If the storage then fails with `Storage dataset '<path>' not found`, the dataset path in `storage.cfg` does not exist on TrueNAS. 4.1.0 and earlier only checked that the pool existed.
+
 ### Filing a Bug Report
 
 Please use the [GitHub issue tracker](https://github.com/TheGrandWazoo/truenas-proxmox/issues) and include the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include relevant log lines from `syslog` (search for `FreeNAS::`).
