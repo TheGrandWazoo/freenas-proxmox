@@ -1,7 +1,9 @@
 #!/usr/bin/perl
-# status() polling cost (#310): pvestatd calls status() every ~10 s on every
-# node. It must fetch only the pool root dataset, without its children, on
-# both transports — the WS shim has to carry extra.retrieve_children through.
+# status() reports the dataset the storage's zvols live in,
+# truenas_pool[/truenas_dataset], not the pool root (#318, ADR-016).
+# Polling cost (#310): pvestatd calls status() every ~10 s on every node. It
+# must fetch only that one dataset, without its children, on both
+# transports — the WS shim has to carry extra.retrieve_children through.
 
 use strict;
 use warnings;
@@ -17,29 +19,51 @@ use PVE::Storage::Custom::TrueNAS;
 
 my $TN = 'PVE::Storage::Custom::TrueNAS';
 
-subtest 'status() reports the pool root, without children' => sub {
+sub ds { my ($name, $used, $avail) = @_;
+         return { name => $name, used => { parsed => $used }, available => { parsed => $avail } }; }
+
+subtest 'status() reports the storage dataset, without children' => sub {
     my $api = MockTrueNAS->install(datasets => {
-        tank => { name => 'tank', used => { parsed => 300 }, available => { parsed => 700 } },
+        # The pool root holds other data too: its numbers must not be used.
+        'tank'            => ds('tank', 5000, 700),
+        'tank/proxmox/vm' => ds('tank/proxmox/vm', 300, 700),
     });
     my $scfg = { %{ MockTrueNAS::scfg() }, truenas_pool => 'tank/proxmox' };
 
     no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
     local *PVE::Storage::Custom::TrueNAS::_transport = sub { return 'rest' };
     my @r = $TN->status('store', $scfg, {});
-    is_deeply(\@r, [ 1000, 700, 300, 1 ], '(total, free, used, active) from the pool root');
+    is_deeply(\@r, [ 1000, 700, 300, 1 ], '(total, free, used, active) from truenas_pool/truenas_dataset');
 
     my @gets = grep { $_->[1] =~ m{^/pool/dataset} } @{ $api->calls };
     is(scalar @gets, 1, 'one dataset call');
-    is($gets[0][1], '/pool/dataset/id/tank?extra.retrieve_children=false',
+    is($gets[0][1], '/pool/dataset/id/tank%2Fproxmox%2Fvm?extra.retrieve_children=false',
         '/id/ form with retrieve_children=false (not ?id=, which CORE answers with [])');
 };
 
-subtest 'status() dies when the pool is missing' => sub {
-    MockTrueNAS->install(datasets => {});
+subtest 'status() without truenas_dataset reports truenas_pool' => sub {
+    my $api = MockTrueNAS->install(datasets => { 'tank/proxmox' => ds('tank/proxmox', 40, 60) });
+    my $scfg = { %{ MockTrueNAS::scfg() }, truenas_pool => 'tank/proxmox' };
+    delete $scfg->{truenas_dataset};
+    no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+    local *PVE::Storage::Custom::TrueNAS::_transport = sub { return 'rest' };
+    is_deeply([ $TN->status('store', $scfg, {}) ], [ 100, 60, 40, 1 ], 'numbers of tank/proxmox');
+};
+
+subtest 'status() with a quota: total is the quota' => sub {
+    # ZFS's available on a dataset with a 500 quota and 120 used is 380.
+    MockTrueNAS->install(datasets => { 'tank/vm' => ds('tank/vm', 120, 380) });
+    no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+    local *PVE::Storage::Custom::TrueNAS::_transport = sub { return 'rest' };
+    is_deeply([ $TN->status('store', MockTrueNAS::scfg(), {}) ], [ 500, 380, 120, 1 ], 'total = used + available = quota');
+};
+
+subtest 'status() dies when the dataset is missing' => sub {
+    MockTrueNAS->install(datasets => { tank => ds('tank', 1, 1) });
     no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
     local *PVE::Storage::Custom::TrueNAS::_transport = sub { return 'rest' };
     eval { $TN->status('store', MockTrueNAS::scfg(), {}) };
-    like($@, qr/Pool dataset 'tank' not found/, 'dies');
+    like($@, qr/Storage dataset 'tank\/vm' not found/, 'dies, even though the pool exists');
 };
 
 # Runs _api_ws with the transport stubbed out and returns the JSON-RPC call.
@@ -96,13 +120,20 @@ sub status_with {
     return (\@r, \@paths, $@);
 }
 
-my $zres = [ { name => 'tank', properties => { used => { value => 300 }, available => { value => 700 } } } ];
-my $pds  = { name => 'tank', used => { parsed => 300 }, available => { parsed => 700 } };
+my $DS   = 'tank/proxmox/vm';
+my $ENC  = 'tank%2Fproxmox%2Fvm';
+my $zres = [ { name => $DS, properties => { used => { value => 300 }, available => { value => 700 } } } ];
+my $pds  = ds($DS, 300, 700);
 
-subtest '25.10+: zfs.resource.query on the pool root only' => sub {
+subtest '25.10+: zfs.resource.query on the storage dataset only' => sub {
     my ($r, $paths) = status_with(transport => 'ws', zrq => 1, api => sub { return $zres });
     is_deeply($r, [ 1000, 700, 300, 1 ], 'same numbers');
-    is_deeply($paths, [ '/zfs/resource?paths=tank&properties=used,available&get_children=false' ], 'one call');
+    is_deeply($paths, [ "/zfs/resource?paths=$ENC&properties=used,available&get_children=false" ], 'one call');
+
+    my (undef, undef, $err) = status_with(transport => 'ws', zrq => 1, api => sub {
+        return [ { name => 'tank', properties => { used => { value => 1 }, available => { value => 1 } } } ];
+    });
+    like($err, qr/Storage dataset '\Q$DS\E' not found/, 'a reply for another dataset is not used');
 };
 
 subtest '25.10+: falls back when the method does not exist' => sub {
@@ -119,13 +150,13 @@ subtest '25.10+: other errors and a missing pool die' => sub {
     my (undef, undef, $err) = status_with(transport => 'ws', zrq => 1, api => sub { die "boom\n" });
     like($err, qr/boom/, 'error propagates, no fallback');
     (undef, undef, $err) = status_with(transport => 'ws', zrq => 1, api => sub { return [] });
-    like($err, qr/Pool dataset 'tank' not found/, 'missing pool');
+    like($err, qr/Storage dataset '\Q$DS\E' not found/, 'missing dataset');
 };
 
 subtest 'WS before 25.10: pool.dataset with only the needed properties' => sub {
     my ($r, $paths) = status_with(transport => 'ws', zrq => 0, api => sub { return $pds });
     is_deeply($r, [ 1000, 700, 300, 1 ], 'same numbers');
-    is_deeply($paths, [ '/pool/dataset/id/tank?extra.retrieve_children=false'
+    is_deeply($paths, [ "/pool/dataset/id/$ENC?extra.retrieve_children=false"
                         . '&extra.retrieve_user_props=false&extra.properties=used,available' ], 'path');
 };
 

@@ -1023,14 +1023,19 @@ sub status {
     my ($class, $storeid, $scfg, $cache) = @_;
     _resolve_token($storeid, $scfg);
 
+    # Report the dataset the zvols live in, not the pool root (#318,
+    # ADR-016), like PVE's ZFSPoolPlugin. ZFS's "available" on a child
+    # dataset already allows for quotas and reservations on it and above
+    # it, so used + available is right with or without a quota.
+    #
     # pvestatd calls this every ~10 s on every node, so it must stay cheap
     # however many datasets the pool has (#310, #316).
-    my $pool_name = (split m{/}, $scfg->{truenas_pool})[0];
-    my $enc       = uri_escape($pool_name, "^A-Za-z0-9\\-_.~");
+    my $dataset = _zvol_prefix($scfg);
+    my $enc     = uri_escape($dataset, "^A-Za-z0-9\\-_.~");
 
     # SCALE 25.10+: pool.dataset.query walks every dataset whenever it has a
     # filter, even with retrieve_children=false. zfs.resource.query opens
-    # only the pool root.
+    # only the named dataset.
     if (_has_zfs_resource_query($scfg)) {
         my $res = eval {
             _api($scfg, 'GET', "/zfs/resource?paths=$enc&properties=used,available&get_children=false");
@@ -1039,8 +1044,8 @@ sub status {
             die $err unless $err =~ /Method does not exist/i;
             # Fall through to pool.dataset.query.
         } else {
-            my ($r) = grep { ref $_ eq 'HASH' && ($_->{name} // '') eq $pool_name } @{ $res // [] };
-            die "Pool dataset '$pool_name' not found on $scfg->{truenas_host}\n" unless $r;
+            my ($r) = grep { ref $_ eq 'HASH' && ($_->{name} // '') eq $dataset } @{ $res // [] };
+            die "Storage dataset '$dataset' not found on $scfg->{truenas_host}\n" unless $r;
             my $free = $r->{properties}{available}{value} // 0;
             my $used = $r->{properties}{used}{value}      // 0;
             return ($free + $used, $free, $used, 1);
@@ -1048,7 +1053,7 @@ sub status {
     }
 
     # Older versions: without retrieve_children=false TrueNAS builds the
-    # whole dataset tree under the pool on each call. Must be the /id/ form:
+    # whole dataset tree under the dataset on each call. Must be the /id/ form:
     # CORE 13 ignores the option there but returns [] when it is combined
     # with an ?id= filter (verified live 2026-11-26). Over WS, also ask for
     # only the two properties used here.
@@ -1056,8 +1061,8 @@ sub status {
     $qs .= '&extra.retrieve_user_props=false&extra.properties=used,available'
         if _transport($scfg) eq 'ws';
     my $ds = _api($scfg, 'GET', "/pool/dataset/id/$enc?$qs");
-    die "Pool dataset '$pool_name' not found on $scfg->{truenas_host}\n"
-        unless ref($ds) eq 'HASH' && ($ds->{name} // '') eq $pool_name;
+    die "Storage dataset '$dataset' not found on $scfg->{truenas_host}\n"
+        unless ref($ds) eq 'HASH' && ($ds->{name} // '') eq $dataset;
 
     my $free  = $ds->{available}{parsed} // 0;
     my $used  = $ds->{used}{parsed}      // 0;
