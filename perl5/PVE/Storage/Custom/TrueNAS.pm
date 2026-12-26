@@ -1041,6 +1041,9 @@ sub status {
             _api($scfg, 'GET', "/zfs/resource?paths=$enc&properties=used,available&get_children=false");
         };
         if (my $err = $@) {
+            # A missing dataset is an ENOENT error here, not an empty reply.
+            die "Storage dataset '$dataset' not found on $scfg->{truenas_host}\n"
+                if $err =~ /\[ENOENT\]/;
             die $err unless $err =~ /Method does not exist/i;
             # Fall through to pool.dataset.query.
         } else {
@@ -1060,7 +1063,11 @@ sub status {
     my $qs = 'extra.retrieve_children=false';
     $qs .= '&extra.retrieve_user_props=false&extra.properties=used,available'
         if _transport($scfg) eq 'ws';
-    my $ds = _api($scfg, 'GET', "/pool/dataset/id/$enc?$qs");
+    my $ds = eval { _api($scfg, 'GET', "/pool/dataset/id/$enc?$qs") };
+    if (my $err = $@) {
+        # REST answers 404 for a missing dataset; WS returns an empty list.
+        die $err unless $err =~ /: 404 Not Found/;
+    }
     die "Storage dataset '$dataset' not found on $scfg->{truenas_host}\n"
         unless ref($ds) eq 'HASH' && ($ds->{name} // '') eq $dataset;
 

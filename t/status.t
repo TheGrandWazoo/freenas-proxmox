@@ -151,6 +151,23 @@ subtest '25.10+: other errors and a missing pool die' => sub {
     like($err, qr/boom/, 'error propagates, no fallback');
     (undef, undef, $err) = status_with(transport => 'ws', zrq => 1, api => sub { return [] });
     like($err, qr/Storage dataset '\Q$DS\E' not found/, 'missing dataset');
+    # What 25.10 really answers for a missing path (verified live 2026-12-25).
+    (undef, undef, $err) = status_with(transport => 'ws', zrq => 1, api => sub {
+        die "TrueNAS API (WebSocket) zfs.resource.query: Invalid params — [ENOENT] zfs.resource.query: '$DS': not found\n";
+    });
+    like($err, qr/^Storage dataset '\Q$DS\E' not found/, 'ENOENT gives the documented message');
+};
+
+subtest 'REST: a 404 gives the documented message, other errors propagate' => sub {
+    # What CORE 13 really answers for a missing path (verified live 2026-12-26).
+    my (undef, undef, $err) = status_with(transport => 'rest', zrq => 0, api => sub {
+        die "TrueNAS API GET $_[0]: 404 Not Found\n";
+    });
+    like($err, qr/^Storage dataset '\Q$DS\E' not found/, '404');
+    (undef, undef, $err) = status_with(transport => 'rest', zrq => 0, api => sub {
+        die "TrueNAS API GET $_[0]: 401 Unauthorized\n";
+    });
+    like($err, qr/401 Unauthorized/, '401 is not reported as a missing dataset');
 };
 
 subtest 'WS before 25.10: pool.dataset with only the needed properties' => sub {
