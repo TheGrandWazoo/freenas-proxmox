@@ -1,3 +1,10 @@
+truenas-proxmox-multipath (4.2.0-1) trixie; urgency=medium
+
+  * Version bump to match truenas-proxmox 4.2.0; the storage usage change
+    (#318) in the base plugin applies to multipath storages too
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Sat, 26 Dec 2026 00:00:00 +0000
+
 truenas-proxmox-multipath (4.1.0-1) trixie; urgency=medium
 
   * Reassign disk (#327): flush the old WWID map before the rename, and
