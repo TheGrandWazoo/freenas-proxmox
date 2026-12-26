@@ -37,3 +37,5 @@ ADRs document significant decisions made about this project. They follow an RFC-
 | [ADR-012](ADR-012-websocket-transport-v4.md) | WebSocket JSON-RPC 2.0 Transport for v4.0.0 (Rivendell) | Accepted |
 | [ADR-013](ADR-013-branching-strategy.md) | Role-Based Branching Strategy | Accepted |
 | [ADR-014](ADR-014-websocket-transport-library-change.md) | WebSocket Transport Library Change — AnyEvent → Protocol::WebSocket | Accepted |
+| ADR-015 | *Reserved for #322 (detach from the fork network) — not yet written* | — |
+| [ADR-016](ADR-016-status-reports-storage-dataset.md) | status() Reports the Storage's Dataset, Not the Pool Root | Accepted |

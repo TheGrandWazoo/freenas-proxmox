@@ -267,7 +267,7 @@ Common specific errors:
 | `TrueNAS API key is not configured` | API key field was left blank; edit the storage and paste the key |
 | `401 Unauthorized` | API key is wrong, expired, or revoked; generate a new one in TrueNAS |
 | `500 Internal Server Error` or connection refused | SSL mismatch — if TrueNAS uses a self-signed certificate and Use SSL is on, try toggling Verify SSL Certificate off. Or check that TrueNAS is reachable on HTTPS from the Proxmox node |
-| `Pool dataset 'tank' not found` | The pool name you typed does not match what TrueNAS has; check under **Storage → Pools** in TrueNAS |
+| `Storage dataset 'tank/proxmox/vdisks' not found` (4.2.0+), `Pool dataset 'tank' not found` (4.1.0 and earlier) | The pool or dataset path you typed does not exist on TrueNAS. Since 4.2.0 the full path must exist, not only the pool. Check under **Datasets** (SCALE) or **Storage → Pools** (CORE) in TrueNAS |
 
 **Quick connectivity test** from the Proxmox node shell:
 
