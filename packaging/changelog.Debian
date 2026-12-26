@@ -1,3 +1,12 @@
+truenas-proxmox (4.2.0-1) trixie; urgency=medium
+
+  * Storage usage is now that of the storage's own dataset, not the whole
+    pool, so quotas are respected. "Used" and the total can change after
+    upgrading; no config changes needed (#318)
+  * Clear error when the storage's dataset does not exist on TrueNAS
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Sat, 26 Dec 2026 00:00:00 +0000
+
 truenas-proxmox (4.1.0-1) trixie; urgency=medium
 
   * Reassign a disk to another VM (Reassign Owner, qm disk move

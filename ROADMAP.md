@@ -382,11 +382,27 @@ The WebSocket library caps each message at 64 KiB by default, and TrueNAS sends 
 
 ---
 
-## Planned — v4.2.0 (status() reports the storage dataset)
+## Released — v4.2.0 (status() reports the storage dataset)
 
-**Decided:** 2026-12-23 (Kevin Adams). **ADR:** [ADR-016](.claude/cos/adrs/ADR-016-status-reports-storage-dataset.md). **Issue:** [#318](https://github.com/TheGrandWazoo/freenas-proxmox/issues/318).
+**Released:** 2026-12-26  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.2.0
 
-Until now `status()` reported the pool root, so PVE's "used" counted every other dataset on the pool, and a quota on the storage's dataset was ignored. From v4.2.0 it reports the dataset the zvols live in (`truenas_pool[/truenas_dataset]`), like PVE's own ZFS plugins. There is no opt-in setting. It is a minor release because the numbers users see change on upgrade, though no configuration changes are needed.
+Up to v4.1.0 `status()` reported the pool root, so PVE's "used" counted every other dataset on the pool, and a quota on the storage's dataset was ignored. It now reports the dataset the zvols live in (`truenas_pool`, plus `truenas_dataset` when set), like PVE's own ZFS plugins. **Decision (2026-12-23):** always, with no opt-in setting, and as a minor release because the displayed numbers change on upgrade ([ADR-016](.claude/cos/adrs/ADR-016-status-reports-storage-dataset.md)).
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.2.21 (`libpve-storage-perl` 9.1.13) |
+| TrueNAS SCALE | 25.10.6 (incl. quota), 25.04.2.6 (incl. multipath) |
+| TrueNAS CORE | 13.0-U6.8 |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#318](https://github.com/TheGrandWazoo/freenas-proxmox/issues/318) | `status()` reports the storage's dataset, not the pool root; clear error for a missing dataset | 3059763 |
 
 ---
 

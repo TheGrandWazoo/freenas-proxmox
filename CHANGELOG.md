@@ -8,8 +8,10 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.2.0
+## [4.2.0] — 2026-12-26
 
+PVE now shows the usage of the storage's own dataset, not the whole pool.
+No config changes, but the numbers you see can change after upgrading.
 Milestone: *v4.2.0 — status() reports the storage dataset*.
 
 ### Changed
@@ -26,6 +28,18 @@ Milestone: *v4.2.0 — status() reports the storage dataset*.
   The error for a missing path is now `Storage dataset '<path>' not found`
   (was `Pool dataset '<pool>' not found`), and the full path must exist,
   not only the pool.
+
+### Verified
+- On pve01 with a dev build, `status()` was compared with 4.1.0 on all four
+  lab storages (SCALE 25.10, SCALE 25.04 iSCSI and multipath, CORE 13), with
+  no quotas set. Free space was identical, and "used" matched the storage's
+  dataset.
+- With a temporary 5 GiB quota on a test dataset (SCALE 25.10), the total was
+  exactly the quota, before and after allocating a 1G volume. 4.1.0 reported
+  the whole pool.
+- A missing dataset gives the documented error on all three TrueNAS versions.
+- The regular VM cycle passed 60/60 on all four lab storages. It ran before
+  the last commit, which only changes error handling in `status()`.
 
 ---
 
