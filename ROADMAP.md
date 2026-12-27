@@ -384,7 +384,7 @@ The WebSocket library caps each message at 64 KiB by default, and TrueNAS sends 
 
 ## Released — v4.2.0 (status() reports the storage dataset)
 
-**Released:** 2026-12-26  
+**Released:** 2026-12-27  
 **Branch:** `main`  
 **GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.2.0
 

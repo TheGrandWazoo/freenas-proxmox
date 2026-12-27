@@ -8,7 +8,7 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [4.2.0] — 2026-12-26
+## [4.2.0] — 2026-12-27
 
 PVE now shows the usage of the storage's own dataset, not the whole pool.
 No config changes, but the numbers you see can change after upgrading.
