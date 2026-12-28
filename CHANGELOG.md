@@ -8,7 +8,11 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.2.1
+## [4.2.1] — 2026-12-28
+
+The TrueNAS panel now stays in the web UI when Proxmox VE is upgraded.
+Install this version before, or together with, your next PVE upgrade.
+Milestone: *v4.2.1 — Web UI panel survives PVE upgrades*.
 
 ### Fixed
 - **The TrueNAS storage panel no longer disappears from the web UI after a
@@ -23,6 +27,18 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   earlier versions the menu is unchanged.
 - If the plugin can't add its script tag to `index.html.tpl`, the install now
   logs a warning and continues. A missing file used to fail the install.
+
+### Verified
+- On pve01 (PVE 9.3.1) with a dev build, reinstalling `pve-manager` removed
+  both script tags and the trigger put them back in the same `apt` run. The
+  running VMs were not affected, and both storage panels opened in a browser.
+- With the new UI script on pve01, both types were listed under SAN.
+- CI now installs the built packages with real dpkg next to a fake
+  `pve-manager` and upgrades it. It also tests the menu change.
+- The VM cycle was not run for this release: the storage plugin code is the
+  same as in 4.2.0, apart from the version number.
+
+---
 
 ## [4.2.0] — 2026-12-27
 

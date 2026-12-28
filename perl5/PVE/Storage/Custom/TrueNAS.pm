@@ -58,7 +58,7 @@ use PVE::Storage::Plugin;
 
 use base qw(PVE::Storage::Plugin);
 
-our $VERSION = '4.2.0';
+our $VERSION = '4.2.1';
 
 # Per-host runtime state cache
 my $state = {};
