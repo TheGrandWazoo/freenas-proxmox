@@ -33,6 +33,41 @@ PVE.Utils.storageSchema.truenas = {
     backups: false,
 };
 
+// PVE 9.3+ groups the Add Storage menu and puts every type it does not know
+// under "Other", with no way for a plugin to choose (#338). Let PVE build the
+// menu, then move our entries (multipath too, if installed) to "SAN". If PVE
+// changes this code, the menu stays as PVE built it.
+(function () {
+    let view = PVE.dc?.StorageView?.prototype;
+    if (typeof view?.addActions !== 'function') {
+        return; // PVE without the grouped menu
+    }
+
+    let entries = {
+        'type:truenas': gettext('Guest disks as ZFS volumes on TrueNAS, over iSCSI.'),
+        'type:truenas-multipath': gettext(
+            'Guest disks as ZFS volumes on TrueNAS, over iSCSI with multipath.',
+        ),
+    };
+    let pveAddActions = view.addActions;
+
+    view.addActions = function () {
+        let actions = pveAddActions.apply(this, arguments);
+        try {
+            for (const action of actions) {
+                if (Object.hasOwn(entries, action.id)) {
+                    action.category = 'san';
+                    action.description = entries[action.id];
+                    action.keywords = `${action.keywords ?? ''} lun target zfs iscsi`;
+                }
+            }
+        } catch (err) {
+            console.warn('truenas-storage: cannot adjust the Add Storage menu', err);
+        }
+        return actions;
+    };
+}());
+
 Ext.define('PVE.storage.TrueNASInputPanel', {
     extend: 'PVE.panel.StorageBase',
     onlineHelp: 'storage_truenas',
