@@ -406,13 +406,30 @@ Up to v4.1.0 `status()` reported the pool root, so PVE's "used" counted every ot
 
 ---
 
-## Planned — v4.2.1 (Web UI panel survives PVE upgrades)
+## Released — v4.2.1 (Web UI panel survives PVE upgrades)
 
-**Decided:** 2026-12-28 (Kevin Adams). **ADR:** [ADR-017](.claude/cos/adrs/ADR-017-dpkg-trigger-for-ui-script-tag.md). **Issue:** [#335](https://github.com/TheGrandWazoo/freenas-proxmox/issues/335).
+**Released:** 2026-12-28  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.2.1
 
-A `pve-manager` upgrade replaces `index.html.tpl` and drops the plugin's script tags, so the storage panel disappears from the web UI. Both packages now use a dpkg file trigger to put the tag back. This ends the "no dpkg triggers" rule, but only for this one purpose.
+A `pve-manager` upgrade replaces `index.html.tpl` and drops the plugin's script tags, so the storage panel disappeared from the web UI. **Decision (2026-12-28):** both packages use a dpkg file trigger to put the tag back. This ends the "no dpkg triggers" rule, but only for this one purpose ([ADR-017](.claude/cos/adrs/ADR-017-dpkg-trigger-for-ui-script-tag.md)).
 
-Also in this release ([#338](https://github.com/TheGrandWazoo/freenas-proxmox/issues/338), decided 2026-12-28): PVE 9.3 groups the Add Storage menu and lists unknown types under *Other*. Our UI script moves both TrueNAS types to *SAN*. PVE has no setting for this, so the script wraps PVE's `addActions` method and leaves the menu alone if that method is missing.
+PVE 9.3 also groups the Add Storage menu and lists unknown types under *Other*. **Decision (2026-12-28):** our UI script moves both TrueNAS types to *SAN*. PVE has no setting for this, so the script wraps PVE's `addActions` method and leaves the menu alone if that method is missing.
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.3.1 |
+
+The storage plugin code is unchanged from v4.2.0, so its TrueNAS test results still apply.
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#335](https://github.com/TheGrandWazoo/freenas-proxmox/issues/335) | dpkg trigger restores the web UI script tags after a `pve-manager` upgrade | 367812a |
+| [#338](https://github.com/TheGrandWazoo/freenas-proxmox/issues/338) | TrueNAS types listed under SAN in the PVE 9.3 Add Storage menu | a26247d |
 
 ---
 
