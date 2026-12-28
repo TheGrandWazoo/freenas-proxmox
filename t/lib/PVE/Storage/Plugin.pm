@@ -13,6 +13,15 @@ sub lookup_types { return []; }
 sub properties   { return {}; }
 sub options      { return {}; }
 
+# As in libpve-storage-perl 9.1.26 (storage API 17).
+sub guest_volume_vtype {
+    my ($class, $format, $name) = @_;
+    return 'images' if $class->can('api') && $class->api() < 17;
+    return 'ct-vol' if $format eq 'subvol';
+    return 'vm-state' if defined($name) && $name =~ m/^vm-\d+-state-/;
+    return 'vm-vol';
+}
+
 sub qemu_blockdev_options { return {}; }
 
 1;

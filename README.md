@@ -406,12 +406,25 @@ If you installed `truenas-proxmox-multipath` (see [Installation → Multipath](#
 
 A `truenas-multipath` storage cannot be edited into a plain `truenas` storage (or vice versa) after creation — pick the right storage type up front, or remove and re-add it.
 
-### Securing the API Token (Recommended for Production)
+### Limiting a Storage to Disks or VM States (PVE 9.3+)
 
-By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes. For production deployments, move it into a private keyfile that only root can read and that is not replicated:
+A snapshot with RAM, or hibernating a VM, saves the VM's state on a storage. From plugin 4.3.0 on PVE 9.3, you can keep these states apart from VM disks:
 
 ```bash
-# Run on each Proxmox node — replace 'truenas-vms' with your actual storage ID
+pvesm set truenas-states --content vm-state   # only saved VM states
+pvesm set truenas-vms --content vm-vol        # only VM disks
+```
+
+If a VM only has disks on storages limited to `vm-vol`, tell PVE where to save its states: `qm set <vmid> --vmstatestorage truenas-states`. Otherwise PVE uses the node's `local` storage.
+
+The default, `images`, allows both, so existing storages don't change. Upgrade **every** node to PVE 9.3 and plugin 4.3.0 before you use these values. A node with an older version skips the whole storage, so its VMs there can't be managed, and logs `storage does not support content type 'none'`. Set the storage back to `--content images` before you downgrade the plugin.
+
+### Securing the API Token (Recommended for Production)
+
+By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes. For production deployments, move it into a private keyfile that only root can read:
+
+```bash
+# Run once, on any node of the cluster — replace 'truenas-vms' with your actual storage ID
 STORAGEID="truenas-vms"
 KEYFILE="/etc/pve/priv/truenas-${STORAGEID}.key"
 
@@ -420,7 +433,7 @@ chmod 600 "$KEYFILE"
 pvesm set "$STORAGEID" --truenas_api_key ""
 ```
 
-The plugin checks `/etc/pve/priv/truenas-<storeid>.key` automatically; if it exists, it's used and `truenas_api_key` in `storage.cfg` is ignored. The keyfile must exist on **every Proxmox node** — `/etc/pve/priv/` is not replicated via pmxcfs, so copy it manually.
+The plugin checks `/etc/pve/priv/truenas-<storeid>.key` automatically; if it exists, it's used and `truenas_api_key` in `storage.cfg` is ignored. `/etc/pve/priv/` is on the cluster filesystem, so Proxmox VE copies the file to every node, and only root can read it there.
 
 ### ZFS Block Size
 
@@ -706,13 +719,15 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 - If you can't upgrade yet, `systemctl reload pvestatd pvedaemon` on the affected nodes clears it until TrueNAS ends the session again.
 - To check whether a node is affected: `journalctl -u pvestatd --since -1h | grep -c ENOTAUTHENTICATED`.
 
-### `Plugin "PVE::Storage::Custom::TrueNAS" is implementing an older storage API, an upgrade is recommended` (4.0.5 and earlier)
+### `Plugin "PVE::Storage::Custom::TrueNAS" is implementing an older storage API, an upgrade is recommended`
 
 **Symptom:** every `pvesm` and `qm` command, and the PVE daemons, print this line, plus the same for `TrueNASMultipath` if the multipath package is installed. Storages keep working.
 
-**Cause:** PVE warns whenever a plugin declares a storage API version other than the node's own. Up to 4.0.5 the plugin declared a fixed version 15. `libpve-storage-perl` 9.1.12 (PVE 9.2.21) moved to version 16, so every node on it warns. It is only a warning, and nothing in version 16 changes how this plugin works. **Fixed in v4.0.6** ([#308](https://github.com/TheGrandWazoo/freenas-proxmox/issues/308)): the plugin now declares the node's own version, up to the highest one it implements (16). A node that is still on an older PVE 9 keeps loading it, and PVE 8 still refuses it, as before.
+**Cause:** PVE warns whenever a plugin declares a storage API version other than the node's own. Up to 4.0.5 the plugin declared a fixed version 15. `libpve-storage-perl` 9.1.12 (PVE 9.2.21) moved to version 16, so every node on it warns. It is only a warning, and nothing in version 16 changes how this plugin works. **Fixed in v4.0.6** ([#308](https://github.com/TheGrandWazoo/freenas-proxmox/issues/308)): the plugin now declares the node's own version, up to the highest one it implements. A node that is still on an older PVE 9 keeps loading it, and PVE 8 still refuses it, as before.
 
-**On 4.0.5 and earlier:** safe to ignore, or upgrade. If the warning comes back after a future PVE update, PVE has moved past version 16, and the plugin needs a review for that version; please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues/new).
+**On PVE 9.3 with 4.2.1 or earlier:** PVE 9.3 moved to version 17, so the warning came back. **Fixed in v4.3.0** ([#336](https://github.com/TheGrandWazoo/freenas-proxmox/issues/336)), which implements version 17.
+
+**What to do:** upgrade, or ignore it. If it comes back after a future PVE update, PVE has moved past version 17, and the plugin needs a review for that version; please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues/new).
 
 ### `Payload is too big. Deny big message (...) or increase max_payload_size (65536)` (4.0.6 and earlier)
 

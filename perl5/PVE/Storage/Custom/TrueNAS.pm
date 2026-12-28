@@ -67,7 +67,7 @@ my $state = {};
 
 # Highest PVE storage API this plugin implements and has been checked against
 # (ApiChangeLog). Raise it only after reviewing the new version's changes.
-sub MAX_STORAGE_API { return 16; }
+sub MAX_STORAGE_API { return 17; }
 
 # Lowest API this plugin can run on: 12 added qemu_blockdev_options(), which
 # PVE 9 uses for every disk. PVE 8 is at 11 and must keep refusing the plugin.
@@ -76,7 +76,7 @@ sub MIN_STORAGE_API { return 12; }
 # PVE rejects a plugin whose api() is above the node's APIVER and warns on
 # anything other than APIVER itself (#308). So claim the node's own version,
 # capped at the highest one we implement: no warning on current nodes, and
-# still loadable on older PVE 9 nodes. Every version from 12 to 16 is a
+# still loadable on older PVE 9 nodes. Every version from 12 to 17 is a
 # backward compatible bump. Below 12 (PVE 8), claim 12 so PVE refuses to load
 # the plugin, as it did with the old fixed value. PVE::Storage is always
 # loaded when it calls api(); the fallback only applies off-host (unit tests).
@@ -100,50 +100,86 @@ sub get_parsed_format {
     return ($class->parse_volname($name))[6];    # dies for names we don't own
 }
 
+# API 17 (PVE 9.3) tells VM disks from saved VM states, and lets a storage be
+# limited to one of them. Older nodes know neither the types nor the content
+# values, so everything that depends on them checks this first (#336).
+sub _has_volume_types { my ($class) = @_; return $class->api() >= 17; }
+
+# Volume type for parse_volname(): vm-state for vm-N-state-*, vm-vol for every
+# other volume, and the generic 'images' before API 17.
+sub _guest_vtype {
+    my ($class, $volname) = @_;
+    return 'images' unless $class->_has_volume_types();
+    return $class->guest_volume_vtype('raw', $volname);
+}
+
+# 'meta' and 'advanced-properties' only shape the dialog PVE 9.3 generates when
+# our own UI panel is not loaded. Older versions ignore them.
 sub plugindata {
+    my ($class) = @_;
+    my $content = { images => 1 };
+    $content = { %$content, 'vm-vol' => 1, 'vm-state' => 1 } if $class->_has_volume_types();
     return {
-        content => [ { images => 1 }, { images => 1 } ],
-        format  => [ { raw    => 1 },               'raw'           ],
+        content => [ $content, { images => 1 } ],
+        format  => [ { raw => 1 }, 'raw' ],
+        meta    => { 'display-name' => 'TrueNAS (ZFS/iSCSI)' },
+        'advanced-properties' => {
+            truenas_dataset   => 1,
+            truenas_portal_ip => 1,
+            truenas_target    => 1,
+        },
     };
 }
 
 sub properties {
+    my ($class) = @_;
     return {
         truenas_host => {
+            title       => 'TrueNAS Host',
             description => "TrueNAS hostname or IP address",
             type        => 'string',
         },
         truenas_api_key => {
+            title       => 'API Key',
             description => "TrueNAS API key (Bearer token). "
                          . "Leave blank to use /etc/pve/priv/truenas-<storeid>.key instead.",
             type        => 'string',
+            # Masks the field in PVE 9.3's generated dialog. The key is still
+            # stored in storage.cfg unless a key file is used (#341).
+            ($class->api() >= 17 ? (sensitive => 1) : ()),
         },
         truenas_ssl => {
+            title       => 'Use SSL',
             description => "Use HTTPS for TrueNAS API (recommended)",
             type        => 'boolean',
             default     => 1,
         },
         truenas_ssl_verify => {
+            title       => 'Verify SSL Certificate',
             description => "Verify TrueNAS SSL certificate (disable for self-signed certs)",
             type        => 'boolean',
             default     => 0,
         },
         truenas_pool => {
+            title       => 'Pool / Dataset Path',
             description => "ZFS pool or dataset path where PVE volumes are created "
                          . "(e.g. 'tank' or 'tank/proxmox/vdisks'). "
                          . "Matches the 'pool' field from the v2.x plugin.",
             type        => 'string',
         },
         truenas_dataset => {
+            title       => 'Sub-dataset',
             description => "Optional additional sub-dataset appended to Pool path. "
-                         . "Leave blank — put the full path in Pool instead.",
+                         . "Leave blank and put the full path in Pool instead.",
             type        => 'string',
         },
         truenas_portal_ip => {
+            title       => 'Portal IP',
             description => "iSCSI portal IP address. Defaults to truenas_host if not set.",
             type        => 'string',
         },
         truenas_target => {
+            title       => 'Target IQN',
             description => "Base iSCSI target name (used to look up portal and initiator "
                          . "group settings for auto-created per-VM targets). "
                          . "Leave blank to auto-discover from the portal IP.",
@@ -1001,19 +1037,21 @@ sub parse_volname {
     if ($volname =~ /^(vm|base)-(\d+)-disk-\d+$/) {
         my ($prefix, $vmid) = ($1, $2);
         my $isBase = $prefix eq 'base' ? 1 : 0;
-        return ('images', $volname, $vmid, undef, undef, $isBase, 'raw');
+        return ($class->_guest_vtype($volname), $volname, $vmid, undef, undef, $isBase, 'raw');
     }
 
     # Cloud-init drive: vm-<vmid>-cloudinit, or base-<vmid>-cloudinit once the
     # VM is converted to a template. alloc_image already creates these (#294).
     if ($volname =~ /^(vm|base)-(\d+)-cloudinit$/) {
-        return ('images', $volname, $2, undef, undef, ($1 eq 'base' ? 1 : 0), 'raw');
+        my ($vmid, $isBase) = ($2, $1 eq 'base' ? 1 : 0);
+        return ($class->_guest_vtype($volname), $volname, $vmid, undef, undef, $isBase, 'raw');
     }
 
     # RAM snapshot state volume: vm-<vmid>-state-<snapname>
     # PVE allocates one of these per snapshot when "Include RAM" is selected.
     if ($volname =~ /^vm-(\d+)-state-.+$/) {
-        return ('images', $volname, $1, undef, undef, 0, 'raw');
+        my $vmid = $1;
+        return ($class->_guest_vtype($volname), $volname, $vmid, undef, undef, 0, 'raw');
     }
 
     die "unable to parse TrueNAS volume name '$volname'\n";

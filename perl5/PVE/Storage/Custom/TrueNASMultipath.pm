@@ -20,10 +20,10 @@ use base qw(PVE::Storage::Custom::TrueNAS);
 sub type { return 'truenas-multipath'; }
 
 sub plugindata {
-    return {
-        content => [ { images => 1 }, { images => 1 } ],
-        format  => [ { raw    => 1 }, 'raw' ],
-    };
+    my ($class) = @_;
+    my $data = $class->SUPER::plugindata();
+    $data->{meta} = { 'display-name' => 'TrueNAS Multipath (ZFS/iSCSI)' };
+    return $data;
 }
 
 # ── Config properties (extends parent) ───────────────────────────────────────
@@ -34,6 +34,7 @@ sub plugindata {
 sub properties {
     return {
         truenas_portals => {
+            title       => 'Portal IPs',
             description => "Comma-separated iSCSI portal IP addresses for multipath "
                          . "(e.g. '172.31.69.91,192.168.69.91'). Each portal is logged "
                          . "into separately; dm-multipath aggregates the sessions.",
