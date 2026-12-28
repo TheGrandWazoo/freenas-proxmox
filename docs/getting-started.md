@@ -244,7 +244,7 @@ ls /usr/share/perl5/PVE/Storage/Custom/TrueNAS.pm
 ls /usr/share/pve-manager/js/truenas-storage.js
 ```
 
-Both files should exist. If they are missing, re-run `apt install truenas-proxmox`. Also check whether `pvedaemon` and `pveproxy` restarted cleanly:
+Both files should exist. If they are missing, run `apt install --reinstall truenas-proxmox`. If the panel disappeared after a Proxmox VE upgrade, see [the README entry](../README.md#truenas-storage-panel-disappears-after-a-proxmox-ve-upgrade-420-and-earlier). Also check whether `pvedaemon` and `pveproxy` restarted cleanly:
 
 ```bash
 systemctl status pvedaemon pveproxy

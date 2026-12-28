@@ -61,6 +61,8 @@ The plugin does NOT manage the iSCSI initiator side. QEMU's built-in libiscsi op
 
 `postinst` copies both files, injects the script tag into `index.html.tpl` (idempotent — skipped if already present), and restarts `pvedaemon` and `pveproxy`.
 
+A `pve-manager` upgrade replaces `index.html.tpl`, which removes the tag. From v4.2.1 on, a dpkg file trigger on that path (`packaging/DEBIAN*/triggers`) runs `postinst triggered`, which adds the tag back without restarting any service. See ADR-017.
+
 ---
 
 ## 2. Per-VM iSCSI Target Model

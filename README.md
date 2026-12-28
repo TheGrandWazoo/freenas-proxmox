@@ -436,6 +436,14 @@ v3.0's storage panel has no blocksize field — newly created zvols inherit the 
 
 This is an in-place upgrade on PVE 9: switch the dist track to `v4` and run `apt upgrade`. There are no config changes and no Move Disk, and VMs keep running. Pre-checks, multipath, verification and rollback are covered in [docs/upgrade-paths.md → v3.x → v4.x](docs/upgrade-paths.md#v3-to-v4). Coming from v2.x, do the v2→v3 Move Disk migration below first ([v2.x → v4.x](docs/upgrade-paths.md#v2-to-v4)).
 
+### v4.x → v4.x, and Proxmox VE updates
+
+```bash
+apt update && apt full-upgrade
+```
+
+From 4.2.1 on, the plugin's web UI panel is restored automatically when a Proxmox VE update replaces the page it is loaded from. On 4.2.0 and earlier you have to [reinstall the package](#truenas-storage-panel-disappears-after-a-proxmox-ve-upgrade-420-and-earlier).
+
 ### v2.x → v2.x (patch / minor upgrade)
 
 Standard apt upgrade — the package re-applies any patches needed after a Proxmox VE update automatically:
@@ -743,6 +751,24 @@ Reassign also needs the source VM stopped, or the disk detached (`unusedN`), and
 **To check the numbers:** in TrueNAS, open **Datasets** and select the storage's dataset. Its *Used* and *Available* are what PVE now shows.
 
 If the storage then fails with `Storage dataset '<path>' not found`, the dataset path in `storage.cfg` does not exist on TrueNAS. 4.1.0 and earlier only checked that the pool existed.
+
+### TrueNAS storage panel disappears after a Proxmox VE upgrade (4.2.0 and earlier)
+
+**Symptom:** after a Proxmox VE upgrade, the TrueNAS add/edit panel is gone from the web UI. On PVE 9.3 you may see a plain, generated dialog instead. Storages, VMs and the command line keep working.
+
+**Cause:** upgrading `pve-manager` replaces `/usr/share/pve-manager/index.html.tpl`, which removes the line that loads the plugin's panel.
+
+**Fix:** upgrade the plugin to 4.2.1 or later. It puts the line back, and does so again after every later Proxmox VE upgrade. If you can't upgrade yet, reinstall the version you have:
+
+```bash
+apt install --reinstall truenas-proxmox
+# only if you use the multipath package:
+apt install --reinstall truenas-proxmox-multipath
+```
+
+Then hard-refresh your browser (Ctrl+Shift+R or Cmd+Shift+R).
+
+**Still missing on 4.2.1 or later?** Look for a `WARNING` line in `/var/log/truenas-proxmox-install.log`. It means the plugin could not find the place to add its line, so please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues) with your PVE version.
 
 ### Filing a Bug Report
 
