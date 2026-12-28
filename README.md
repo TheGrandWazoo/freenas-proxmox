@@ -376,7 +376,7 @@ This installs `open-iscsi` and `multipath-tools` as dependencies and registers t
 
 After installation, **refresh your browser** to load the updated Proxmox UI. Then add a new storage:
 
-1. Navigate to **Datacenter → Storage → Add → TrueNAS (ZFS/iSCSI)**
+1. Navigate to **Datacenter → Storage → Add → TrueNAS (ZFS/iSCSI)**. On PVE 9.3 it is in the **SAN** group (4.2.0 and earlier: **Other**)
 2. Fill in the storage fields — see the table below
 
 ### Fields

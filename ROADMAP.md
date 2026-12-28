@@ -412,6 +412,8 @@ Up to v4.1.0 `status()` reported the pool root, so PVE's "used" counted every ot
 
 A `pve-manager` upgrade replaces `index.html.tpl` and drops the plugin's script tags, so the storage panel disappears from the web UI. Both packages now use a dpkg file trigger to put the tag back. This ends the "no dpkg triggers" rule, but only for this one purpose.
 
+Also in this release ([#338](https://github.com/TheGrandWazoo/freenas-proxmox/issues/338), decided 2026-12-28): PVE 9.3 groups the Add Storage menu and lists unknown types under *Other*. Our UI script moves both TrueNAS types to *SAN*. PVE has no setting for this, so the script wraps PVE's `addActions` method and leaves the menu alone if that method is missing.
+
 ---
 
 ## Process Rules
