@@ -406,6 +406,14 @@ Up to v4.1.0 `status()` reported the pool root, so PVE's "used" counted every ot
 
 ---
 
+## Planned — v4.2.1 (Web UI panel survives PVE upgrades)
+
+**Decided:** 2026-12-28 (Kevin Adams). **ADR:** [ADR-017](.claude/cos/adrs/ADR-017-dpkg-trigger-for-ui-script-tag.md). **Issue:** [#335](https://github.com/TheGrandWazoo/freenas-proxmox/issues/335).
+
+A `pve-manager` upgrade replaces `index.html.tpl` and drops the plugin's script tags, so the storage panel disappears from the web UI. Both packages now use a dpkg file trigger to put the tag back. This ends the "no dpkg triggers" rule, but only for this one purpose.
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.
