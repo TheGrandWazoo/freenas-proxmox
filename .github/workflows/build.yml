@@ -71,7 +71,8 @@ jobs:
             packaging/DEBIAN/postrm \
             packaging/DEBIAN-transitional/postinst \
             packaging/DEBIAN-multipath/postinst \
-            packaging/DEBIAN-multipath/postrm
+            packaging/DEBIAN-multipath/postrm \
+            tests/test-ui-trigger.sh
           echo "Shell scripts OK"
 
       - name: Perl unit tests
@@ -190,6 +191,7 @@ jobs:
           # Maintainer scripts
           cp packaging/DEBIAN/postinst "${STAGING}/DEBIAN/postinst"
           cp packaging/DEBIAN/postrm   "${STAGING}/DEBIAN/postrm"
+          cp packaging/DEBIAN/triggers "${STAGING}/DEBIAN/triggers"
           chmod 0755 "${STAGING}/DEBIAN/postinst" "${STAGING}/DEBIAN/postrm"
 
           # Plugin files (postinst copies these to their final destinations)
@@ -239,6 +241,7 @@ jobs:
 
           cp packaging/DEBIAN-multipath/postinst "${STAGING}/DEBIAN/postinst"
           cp packaging/DEBIAN-multipath/postrm   "${STAGING}/DEBIAN/postrm"
+          cp packaging/DEBIAN-multipath/triggers "${STAGING}/DEBIAN/triggers"
           chmod 0755 "${STAGING}/DEBIAN/postinst" "${STAGING}/DEBIAN/postrm"
 
           cp perl5/PVE/Storage/Custom/TrueNASMultipath.pm \
@@ -279,6 +282,15 @@ jobs:
           echo "==> multipath Depends: ${DEPENDS}"
           echo "${DEPENDS}" | grep -qF "truenas-proxmox (= ${VERSION})" \
             || { echo "::error::multipath must depend on truenas-proxmox (= ${VERSION})"; exit 1; }
+
+      # Real dpkg in a throwaway container: a pve-manager upgrade must not
+      # lose our <script> tags (#335, ADR-017).
+      - name: Test UI script tags survive a pve-manager upgrade
+        run: |
+          docker run --rm -v "$PWD:/src:ro" debian:trixie-slim \
+            bash /src/tests/test-ui-trigger.sh \
+              "/src/${{ steps.vars.outputs.deb_file }}" \
+              "/src/${{ steps.vars.outputs.multipath_deb_file }}"
 
       - name: Upload package artifacts
         uses: actions/upload-artifact@v7

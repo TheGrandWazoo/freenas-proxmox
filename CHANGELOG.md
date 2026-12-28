@@ -8,6 +8,19 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.2.1
+
+### Fixed
+- **The TrueNAS storage panel no longer disappears from the web UI after a
+  Proxmox VE upgrade** (#335, ADR-017). A `pve-manager` upgrade replaces
+  `index.html.tpl`, which removed the script tags both packages add to it. A
+  dpkg trigger now puts them back, without restarting any service. If the
+  panel is already gone, installing this version restores it.
+
+### Changed
+- If the plugin can't add its script tag to `index.html.tpl`, the install now
+  logs a warning and continues. A missing file used to fail the install.
+
 ## [4.2.0] — 2026-12-27
 
 PVE now shows the usage of the storage's own dataset, not the whole pool.

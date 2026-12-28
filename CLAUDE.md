@@ -18,6 +18,7 @@ freenas-proxmox/
 │   └── DEBIAN/
 │       ├── control.j2    # Package metadata template (VERSION substituted at build time)
 │       ├── postinst       # Install: copies .pm + .js, injects <script> tag, restarts PVE
+│       ├── triggers       # dpkg file trigger on index.html.tpl (ADR-017)
 │       └── postrm         # Remove/purge: removes files, strips <script> tag, restarts PVE
 └── .github/workflows/
     ├── build.yml          # Active CI: lint → build .deb → security scan → publish
@@ -84,7 +85,7 @@ Resolved since last update: #228 (v2.x→v3.0 migration via Move Disk), #234 (sn
 - Package name: `freenas-proxmox`
 - Apt repos: Cloudsmith (`ksatechnologies/truenas-proxmox` stable, `ksatechnologies/truenas-proxmox-testing` beta)
 - Install: `apt install freenas-proxmox` after adding the Cloudsmith repo
-- No dpkg triggers — install/remove are handled entirely by `postinst` / `postrm`
+- One dpkg file trigger per package, on `index.html.tpl`: `postinst triggered` re-adds the `<script>` tag after a `pve-manager` upgrade and does nothing else (ADR-017). Everything else is handled by `postinst` / `postrm`
 - PVE auto-discovers the plugin via `/usr/share/perl5/PVE/Storage/Custom/` on daemon restart
 
 ## ADRs / Plans / Runbooks
