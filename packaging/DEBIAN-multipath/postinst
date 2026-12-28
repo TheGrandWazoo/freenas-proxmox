@@ -20,17 +20,28 @@ install_plugin() {
     cp "${INSTALL_DIR}/TrueNASMultipath.pm" "$PLUGIN_DST"
 }
 
-install_ui() {
-    log "Installing ${JS_DST}"
-    cp "${INSTALL_DIR}/truenas-multipath.js" "$JS_DST"
-
+# Adds our <script> tag to PVE's page template if it is missing. Never fails:
+# a missing UI panel must not leave a PVE upgrade half configured (ADR-017).
+add_script_tag() {
     if grep -qF 'truenas-multipath.js' "$TPL" 2>/dev/null; then
         log "index.html.tpl already has truenas-multipath.js — skipping"
         return 0
     fi
 
+    if ! grep -qF 'pvemanagerlib.js' "$TPL" 2>/dev/null; then
+        log "WARNING: no pvemanagerlib.js line in ${TPL} — web UI panel not loaded"
+        return 0
+    fi
+
     log "Adding <script> tag to ${TPL}"
     sed -i "/pvemanagerlib\.js/a\\${SCRIPT_TAG}" "$TPL"
+}
+
+install_ui() {
+    log "Installing ${JS_DST}"
+    cp "${INSTALL_DIR}/truenas-multipath.js" "$JS_DST"
+
+    add_script_tag
 }
 
 BLOCK_BEGIN="# BEGIN truenas-proxmox-multipath"
@@ -111,6 +122,11 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
             install_ui
             install_multipath_conf
             restart_pve_services
+            ;;
+        triggered)
+            # A pve-manager upgrade replaced index.html.tpl. No service restart:
+            # pveproxy reads the template on every page load.
+            add_script_tag
             ;;
         abort-upgrade|abort-remove|abort-deconfigure)
             ;;

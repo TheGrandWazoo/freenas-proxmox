@@ -186,16 +186,16 @@ For live VM migration across cluster nodes (if needed), the `tpmstate0` disk mus
 
 ## API key security
 
-v2.x stored credentials in `/etc/pve/storage.cfg` in plain text. v3.0 supports the same (`truenas_api_key` in the config file), but also supports keyfiles stored outside the cluster config:
+v2.x stored credentials in `/etc/pve/storage.cfg` in plain text. v3.0 supports the same (`truenas_api_key` in the config file), but also supports a keyfile that only root can read:
 
 ```bash
-# Store on each node (not synced across the cluster)
-mkdir -p /etc/pve/priv/truenas
-echo "1-YourKeyHere" > /etc/pve/priv/truenas/truenas-v3.key
-chmod 600 /etc/pve/priv/truenas/truenas-v3.key
+# Run once, on any node. The file name is truenas-<storeid>.key;
+# this example is for a storage named 'truenas-v3'.
+echo "1-YourKeyHere" > /etc/pve/priv/truenas-truenas-v3.key
+chmod 600 /etc/pve/priv/truenas-truenas-v3.key
 ```
 
-The plugin looks for `/etc/pve/priv/truenas/<storeid>.key` and prefers it over the config file value. This keeps the API key out of the cluster config database (which is readable by all cluster members).
+The plugin looks for `/etc/pve/priv/truenas-<storeid>.key` and prefers it over the config file value. This keeps the API key out of `storage.cfg`.
 
 ---
 
@@ -207,4 +207,4 @@ Install order:
 1. Install `truenas-proxmox` on all nodes first
 2. Then add the storage entry (or it may fail on nodes that don't have the plugin yet)
 
-The API key and any keyfiles must be present on every node individually — keyfiles in `/etc/pve/priv/` are not synced across the cluster.
+Keyfiles in `/etc/pve/priv/` are on the cluster filesystem, so Proxmox VE copies them to every node. You only create them once.

@@ -170,9 +170,9 @@ Click **Add**. Proxmox contacts TrueNAS and confirms the pool is reachable. If i
 
 ### 4.1 Securing the API Token (Recommended for Production)
 
-By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes via the PVE cluster filesystem. For production deployments, move the token into a private keyfile that only root can read and that is not replicated.
+By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes via the PVE cluster filesystem. For production deployments, move the token into a private keyfile that only root can read.
 
-Run these commands **on each Proxmox node** after adding the storage:
+Run these commands **once, on any node of the cluster**, after adding the storage:
 
 ```bash
 # Replace 'truenas-vms' with your actual storage ID
@@ -189,7 +189,7 @@ pvesm set "$STORAGEID" --truenas_api_key ""
 
 The plugin automatically checks `/etc/pve/priv/truenas-<storeid>.key` at startup. If the file exists, it is used and `truenas_api_key` in storage.cfg is ignored.
 
-> **Note:** The keyfile must exist on **every Proxmox node** in your cluster. The `/etc/pve/priv/` directory is not replicated via pmxcfs — copy the file to each node manually (use `scp` or your configuration management tool).
+> **Note:** `/etc/pve/priv/` is on the cluster filesystem, so Proxmox VE copies the file to every node. Only root can read it.
 
 ---
 
@@ -244,7 +244,7 @@ ls /usr/share/perl5/PVE/Storage/Custom/TrueNAS.pm
 ls /usr/share/pve-manager/js/truenas-storage.js
 ```
 
-Both files should exist. If they are missing, re-run `apt install truenas-proxmox`. Also check whether `pvedaemon` and `pveproxy` restarted cleanly:
+Both files should exist. If they are missing, run `apt install --reinstall truenas-proxmox`. If the panel disappeared after a Proxmox VE upgrade, see [the README entry](../README.md#truenas-storage-panel-disappears-after-a-proxmox-ve-upgrade-326-and-earlier). Also check whether `pvedaemon` and `pveproxy` restarted cleanly:
 
 ```bash
 systemctl status pvedaemon pveproxy

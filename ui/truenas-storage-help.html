@@ -165,7 +165,7 @@ Each VM gets its own dedicated iSCSI target — no SSH keys or pre-created targe
 <p>By default the API token is stored in <code>/etc/pve/storage.cfg</code>, which is replicated
 in plaintext across the cluster. For production, store the token in a private keyfile instead:</p>
 <pre>
-# Run on each Proxmox node — replace 'truenas-vms' with your storage ID
+# Run once, on any node of the cluster — replace 'truenas-vms' with your storage ID
 STORAGEID="truenas-vms"
 KEYFILE="/etc/pve/priv/truenas-${STORAGEID}.key"
 echo -n "your-api-token-here" &gt; "$KEYFILE"
@@ -173,8 +173,8 @@ chmod 600 "$KEYFILE"
 pvesm set "$STORAGEID" --truenas_api_key ""
 </pre>
 <p>The plugin checks <code>/etc/pve/priv/truenas-&lt;storeid&gt;.key</code> automatically.
-The keyfile must exist on <strong>every Proxmox node</strong> — copy it manually, as
-<code>/etc/pve/priv/</code> is not replicated across the cluster.</p>
+<code>/etc/pve/priv/</code> is on the cluster filesystem, so Proxmox VE copies the file to every
+node, and only root can read it there.</p>
 
 <h2>How It Works</h2>
 <p>When you create a VM disk, the plugin:</p>

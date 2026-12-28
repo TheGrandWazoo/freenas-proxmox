@@ -8,6 +8,35 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [3.2.7] — 2026-12-28
+
+Backport of the v4.2.1 web UI fix to the v3.x line. `storage.cfg` is
+unchanged. Install this version before, or together with, your next PVE
+upgrade.
+
+### Fixed
+- **The TrueNAS storage panel no longer disappears from the web UI after a
+  Proxmox VE upgrade** (#335). A `pve-manager` upgrade replaces
+  `index.html.tpl`, which removed the script tags both packages add to it. A
+  dpkg trigger now puts them back, without restarting any service. If the
+  panel is already gone, installing this version restores it.
+- The docs said that key files in `/etc/pve/priv` are not copied between
+  cluster nodes. They are, so you only create the file once. The advanced
+  migration guide also gave a path that the plugin never reads. The right one
+  is `/etc/pve/priv/truenas-<storeid>.key`.
+
+### Changed
+- If the plugin can't add its script tag to `index.html.tpl`, the install now
+  logs a warning and continues. A missing file used to fail the install.
+
+### Not backported
+- The SAN group in the PVE 9.3 Add Storage menu (#338) and storage API 17
+  (#336). On PVE 9.3, v3.x is listed under Other, and PVE prints
+  "is implementing an older storage API". That is only a warning. Both are
+  in v4.
+
+---
+
 ## [3.2.6] — 2026-10-13
 
 Backport of the v4.0.2 volume lifecycle fixes to the v3.x line (REST
