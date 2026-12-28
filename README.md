@@ -398,10 +398,10 @@ A `truenas-multipath` storage cannot be edited into a plain `truenas` storage (o
 
 ### Securing the API Token (Recommended for Production)
 
-By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes. For production deployments, move it into a private keyfile that only root can read and that is not replicated:
+By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes. For production deployments, move it into a private keyfile that only root can read:
 
 ```bash
-# Run on each Proxmox node — replace 'truenas-vms' with your actual storage ID
+# Run once, on any node of the cluster — replace 'truenas-vms' with your actual storage ID
 STORAGEID="truenas-vms"
 KEYFILE="/etc/pve/priv/truenas-${STORAGEID}.key"
 
@@ -410,7 +410,7 @@ chmod 600 "$KEYFILE"
 pvesm set "$STORAGEID" --truenas_api_key ""
 ```
 
-The plugin checks `/etc/pve/priv/truenas-<storeid>.key` automatically; if it exists, it's used and `truenas_api_key` in `storage.cfg` is ignored. The keyfile must exist on **every Proxmox node** — `/etc/pve/priv/` is not replicated via pmxcfs, so copy it manually.
+The plugin checks `/etc/pve/priv/truenas-<storeid>.key` automatically; if it exists, it's used and `truenas_api_key` in `storage.cfg` is ignored. `/etc/pve/priv/` is on the cluster filesystem, so Proxmox VE copies the file to every node, and only root can read it there.
 
 ### ZFS Block Size
 
@@ -421,6 +421,14 @@ v3.0's storage panel has no blocksize field — newly created zvols inherit the 
 ---
 
 ## Upgrading
+
+### v3.x → v3.x, and Proxmox VE updates
+
+```bash
+apt update && apt full-upgrade
+```
+
+From 3.2.7 on, the plugin's web UI panel is restored automatically when a Proxmox VE update replaces the page it is loaded from. On 3.2.6 and earlier you have to [reinstall the package](#truenas-storage-panel-disappears-after-a-proxmox-ve-upgrade-326-and-earlier).
 
 ### v2.x → v2.x (patch / minor upgrade)
 
@@ -649,6 +657,24 @@ ls /etc/pve/nodes/*/qemu-server/<id>.conf 2>/dev/null  # no output → VM no lon
 ```
 
 To free an orphan, use `pvesm free <storage>:<vol>`. On 3.2.5 and earlier, use the `vdisk_free` one-liner from the entry above. Freeing a VM's last disk also removes its now-empty per-VM target.
+
+### TrueNAS storage panel disappears after a Proxmox VE upgrade (3.2.6 and earlier)
+
+**Symptom:** after a Proxmox VE upgrade, the TrueNAS add/edit panel is gone from the web UI. On PVE 9.3 you may see a plain, generated dialog instead. Storages, VMs and the command line keep working.
+
+**Cause:** upgrading `pve-manager` replaces `/usr/share/pve-manager/index.html.tpl`, which removes the line that loads the plugin's panel.
+
+**Fix:** upgrade the plugin to 3.2.7 or later. It puts the line back, and does so again after every later Proxmox VE upgrade. If you can't upgrade yet, reinstall the version you have:
+
+```bash
+apt install --reinstall truenas-proxmox
+# only if you use the multipath package:
+apt install --reinstall truenas-proxmox-multipath
+```
+
+Then hard-refresh your browser (Ctrl+Shift+R or Cmd+Shift+R).
+
+**Still missing on 3.2.7 or later?** Look for a `WARNING` line in `/var/log/truenas-proxmox-install.log`. It means the plugin could not find the place to add its line, so please [open an issue](https://github.com/TheGrandWazoo/freenas-proxmox/issues) with your PVE version.
 
 ### Filing a Bug Report
 
