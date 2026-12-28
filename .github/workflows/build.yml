@@ -80,6 +80,11 @@ jobs:
           echo "==> Running prove t/..."
           prove -v t/
 
+      - name: UI script tests
+        run: |
+          echo "==> Running tests/test-add-menu.js..."
+          node tests/test-add-menu.js
+
       - name: Test postinst/postrm service restarts
         run: |
           echo "==> Running tests/test-restart-services.sh..."

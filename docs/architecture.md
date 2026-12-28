@@ -63,6 +63,8 @@ The plugin does NOT manage the iSCSI initiator side. QEMU's built-in libiscsi op
 
 A `pve-manager` upgrade replaces `index.html.tpl`, which removes the tag. From v4.2.1 on, a dpkg file trigger on that path (`packaging/DEBIAN*/triggers`) runs `postinst triggered`, which adds the tag back without restarting any service. See ADR-017.
 
+PVE 9.3+ groups the Add Storage menu, and types it does not know go under *Other*. `truenas-storage.js` wraps `PVE.dc.StorageView.addActions` to move `truenas` and `truenas-multipath` to *SAN* (#338). This relies on PVE internals, so check it on each new PVE minor release. If the method is gone, the menu stays as PVE built it. `tests/test-add-menu.js` covers it, and can also run against a real `pvemanagerlib.js`.
+
 ---
 
 ## 2. Per-VM iSCSI Target Model

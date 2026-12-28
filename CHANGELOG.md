@@ -18,6 +18,9 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   panel is already gone, installing this version restores it.
 
 ### Changed
+- **On PVE 9.3, both TrueNAS storage types are now listed under SAN in the
+  Add Storage menu**, with a description, instead of under Other (#338). On
+  earlier versions the menu is unchanged.
 - If the plugin can't add its script tag to `index.html.tpl`, the install now
   logs a warning and continues. A missing file used to fail the install.
 
