@@ -433,6 +433,16 @@ The storage plugin code is unchanged from v4.2.0, so its TrueNAS test results st
 
 ---
 
+## Planned — v4.3.0 (Storage API 17)
+
+**Decided:** 2026-12-28 (Kevin Adams). **Issue:** [#336](https://github.com/TheGrandWazoo/freenas-proxmox/issues/336).
+
+PVE 9.3 ships storage API 17, and the plugin stopped at 16, so PVE printed a warning on every command. Nothing in version 17 breaks the plugin. v4.3.0 declares it and uses the new volume types (`vm-vol`, `vm-state`), content types and dialog metadata, all only on nodes at API 17 or later. It does not use `isolate-properties`, because the multipath plugin shares the base plugin's properties. It is a minor release because limiting a storage to disks or saved states is new.
+
+Not in this release: keeping the API key out of `storage.cfg` ([#341](https://github.com/TheGrandWazoo/freenas-proxmox/issues/341)). It changes behaviour for users and needs an ADR first.
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.

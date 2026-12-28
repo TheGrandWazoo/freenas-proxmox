@@ -8,6 +8,34 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.3.0
+
+Milestone: *v4.3.0 — Storage API 17*.
+
+### Added
+- **Support for PVE storage API 17** (PVE 9.3, #336). The "is implementing
+  an older storage API" warning is gone on PVE 9.3. Older PVE 9 nodes behave
+  as before.
+- **A storage can be limited to VM disks or to saved VM states** on PVE 9.3,
+  with the content types `vm-vol` and `vm-state`. The default is still
+  `images`, which allows both, so existing storages don't change. Upgrade
+  every node before using them.
+- Field names, a display name and a masked API key for the dialog that
+  PVE 9.3 generates if our own panel is not loaded.
+
+### Changed
+- On PVE 9.3, saved VM states (from a snapshot with RAM, or hibernation) are
+  reported as `vm-state` instead of as VM disks. PVE then refuses to attach
+  one to a VM as a disk.
+
+### Fixed
+- The docs said that key files in `/etc/pve/priv` are not copied between
+  cluster nodes. They are, so you only create the file once. The advanced
+  migration guide also gave a path that the plugin never reads. The right one
+  is `/etc/pve/priv/truenas-<storeid>.key`.
+
+---
+
 ## [4.2.1] — 2026-12-28
 
 The TrueNAS panel now stays in the web UI when Proxmox VE is upgraded.
