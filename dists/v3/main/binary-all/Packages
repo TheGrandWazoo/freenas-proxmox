@@ -196,6 +196,28 @@ Description: Transitional package — replaced by truenas-proxmox
  .
  The freenas-proxmox package name will not exist in v4.0.
 
+Package: freenas-proxmox
+Version: 3.2.7-1
+Architecture: all
+Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
+Depends: truenas-proxmox (>= 3.0.0)
+Filename: pool/v3/freenas-proxmox_3.2.7-1_all.deb
+Size: 1654
+MD5sum: a221f4ec93c537a08377e9faeb6c90fd
+SHA1: 80c735208f3c9c599c4e7231417db571e4c324e4
+SHA256: 33ff240b9f6f8089c98bb193643cb4d9d0e1e5335c62287b5e4d6f8a82241333
+Section: perl
+Priority: optional
+Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
+Description: Transitional package — replaced by truenas-proxmox
+ This is an empty transitional package. The plugin has been renamed from
+ freenas-proxmox to truenas-proxmox. Installing this package pulls in the
+ real package automatically.
+ .
+ To fully complete migration: apt install truenas-proxmox && apt purge freenas-proxmox
+ .
+ The freenas-proxmox package name will not exist in v4.0.
+
 Package: truenas-proxmox
 Version: 3.0.0-1
 Architecture: all
@@ -400,6 +422,30 @@ Size: 18684
 MD5sum: ce73d44f9f5e3e7301ddc17911ce9a58
 SHA1: a206da7f14b51ae02476cbb27418067ea3429e61
 SHA256: 0a5707c1db3ea5a273cf4f99ee07587f1374835f30b881a3556f4797d38666ab
+Section: perl
+Priority: optional
+Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
+Description: TrueNAS Custom Storage Plugin for Proxmox VE
+ Native PVE::Storage::Custom plugin for managing TrueNAS ZFS volumes over iSCSI.
+ Discovered automatically by Proxmox VE — no patches to PVE system files required.
+ Supports TrueNAS CORE and SCALE via the TrueNAS REST API with Bearer Token auth.
+ No SSH keys required.
+ .
+ Licensed under the GNU Affero General Public License v3 (AGPL-3.0).
+ Copyright (c) 2020 KSA Technologies, LLC.
+
+Package: truenas-proxmox
+Version: 3.2.7-1
+Architecture: all
+Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
+Depends: librest-client-perl, open-iscsi
+Breaks: freenas-proxmox (<< 3.0.0)
+Replaces: freenas-proxmox
+Filename: pool/v3/truenas-proxmox_3.2.7-1_all.deb
+Size: 19114
+MD5sum: d278b23bd714ef2147ee2f79a3f0dd74
+SHA1: 349e4f89620a311dda9c7b91ed51bba8397eee52
+SHA256: ea34cd9361c6362b9a3f2e2b54f1fdda5d8541f15eb61a2648a07918cc21b493
 Section: perl
 Priority: optional
 Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
