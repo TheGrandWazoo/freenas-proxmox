@@ -8,8 +8,10 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased] — 4.3.0
+## [4.3.0] — 2026-12-28
 
+The "older storage API" warning is gone on PVE 9.3, and a storage can be
+limited to VM disks or to saved VM states. No config changes are needed.
 Milestone: *v4.3.0 — Storage API 17*.
 
 ### Added
@@ -34,6 +36,16 @@ Milestone: *v4.3.0 — Storage API 17*.
   cluster nodes. They are, so you only create the file once. The advanced
   migration guide also gave a path that the plugin never reads. The right one
   is `/etc/pve/priv/truenas-<storeid>.key`.
+
+### Verified
+- On pve01 (PVE 9.3.1) with a dev build, the warning was gone, and storages
+  and volumes were listed the same as with 4.2.1.
+- The VM cycle passed 22/22 on each of the four lab storages (SCALE 25.10,
+  SCALE 25.04 iSCSI and multipath, CORE 13). It now includes hibernation, and
+  checks that a saved state is refused as a disk.
+- With a temporary storage on SCALE 25.10, a `vm-vol` limit refused saved
+  states and a `vm-state` limit refused disks. The same storage ran with only
+  a key file. Nodes still on 4.2.1 skipped it, as described above.
 
 ---
 
