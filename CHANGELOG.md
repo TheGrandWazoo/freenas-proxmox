@@ -19,7 +19,8 @@ Milestone: *v4.3.0 — Storage API 17*.
 - **A storage can be limited to VM disks or to saved VM states** on PVE 9.3,
   with the content types `vm-vol` and `vm-state`. The default is still
   `images`, which allows both, so existing storages don't change. Upgrade
-  every node before using them.
+  every node before using them: a node with an older version skips such a
+  storage completely.
 - Field names, a display name and a masked API key for the dialog that
   PVE 9.3 generates if our own panel is not loaded.
 

@@ -417,7 +417,7 @@ pvesm set truenas-vms --content vm-vol        # only VM disks
 
 If a VM only has disks on storages limited to `vm-vol`, tell PVE where to save its states: `qm set <vmid> --vmstatestorage truenas-states`. Otherwise PVE uses the node's `local` storage.
 
-The default, `images`, allows both, so existing storages don't change. Upgrade **every** node to PVE 9.3 and plugin 4.3.0 before you use these values, because older versions don't know them. Set the storage back to `--content images` before you downgrade the plugin.
+The default, `images`, allows both, so existing storages don't change. Upgrade **every** node to PVE 9.3 and plugin 4.3.0 before you use these values. A node with an older version skips the whole storage, so its VMs there can't be managed, and logs `storage does not support content type 'none'`. Set the storage back to `--content images` before you downgrade the plugin.
 
 ### Securing the API Token (Recommended for Production)
 
