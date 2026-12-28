@@ -29,7 +29,7 @@ subtest 'TrueNAS: mapped volume returns iscsi:// path' => sub {
     my ($path, $owner, $vtype) = $TN->path(MockTrueNAS::scfg(), 'vm-100-disk-0', 'store');
     is($path, 'iscsi://truenas.test/iqn.2005-10.org.freenas.ctl:proxmox-vm-100/2', 'path');
     is($owner, 100,      'owner is the VMID');
-    is($vtype, 'images', 'vtype');
+    is($vtype, 'vm-vol', 'vtype');
 };
 
 # #292: an orphaned zvol (no extent) must still report owner/vtype so PVE can delete it.
@@ -39,7 +39,7 @@ subtest 'TrueNAS: extent-less zvol returns placeholder, not die (#292)' => sub {
     is($@, '', 'does not die');
     is($path, 'iscsi://truenas.test/unmapped/vm-101-disk-1', 'placeholder path');
     is($owner, 101,      'owner is the VMID');
-    is($vtype, 'images', 'vtype');
+    is($vtype, 'vm-vol', 'vtype');
     ok((grep { $_->[0] eq 'warning' } @{ $api->log }), 'logs a warning');
 };
 
@@ -72,7 +72,7 @@ subtest 'Multipath: mapped volume returns owner VMID and vtype (#291)' => sub {
     my ($path, $owner, $vtype) = $MP->path(MockTrueNAS::scfg(), 'vm-100-disk-0', 'store');
     is($path, '/dev/mapper/36589cfc000000abc', 'path is the dm-multipath device');
     is($owner, 100,      'owner is the VMID, not the LUN id');
-    is($vtype, 'images', 'vtype, not the storeid');
+    is($vtype, 'vm-vol', 'vtype, not the storeid');
 };
 
 subtest 'Multipath: base image owner is the template VMID (#291)' => sub {
@@ -83,7 +83,7 @@ subtest 'Multipath: base image owner is the template VMID (#291)' => sub {
     );
     my (undef, $owner, $vtype) = $MP->path(MockTrueNAS::scfg(), 'base-9000-disk-0', 'store');
     is($owner, 9000,     'owner');
-    is($vtype, 'images', 'vtype');
+    is($vtype, 'vm-vol', 'vtype');
 };
 
 subtest 'Multipath: extent-less zvol returns placeholder, not die (#292)' => sub {
@@ -92,7 +92,7 @@ subtest 'Multipath: extent-less zvol returns placeholder, not die (#292)' => sub
     is($@, '', 'does not die');
     is($path, '/dev/mapper/truenas-unmapped-vm-990-disk-0', 'placeholder path');
     is($owner, 990,      'owner is the VMID');
-    is($vtype, 'images', 'vtype');
+    is($vtype, 'vm-vol', 'vtype');
 };
 
 subtest 'Multipath: extent with no NAA returns placeholder, not /dev/mapper/3' => sub {

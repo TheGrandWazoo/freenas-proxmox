@@ -27,7 +27,8 @@ for my $case (@ok) {
     my ($volname, $vmid, $isBase) = @$case;
     my @r = eval { $TN->parse_volname($volname) };
     is($@, '', "$volname parses");
-    is($r[0], 'images', "$volname vtype");
+    # API 17 types; older nodes get 'images' (t/api.t)
+    is($r[0], $volname =~ /-state-/ ? 'vm-state' : 'vm-vol', "$volname vtype");
     is($r[1], $volname, "$volname name");
     is($r[2], $vmid,    "$volname owner");
     is($r[5], $isBase,  "$volname isBase");
