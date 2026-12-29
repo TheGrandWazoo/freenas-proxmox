@@ -170,26 +170,11 @@ Click **Add**. Proxmox contacts TrueNAS and confirms the pool is reachable. If i
 
 ### 4.1 Securing the API Token (Recommended for Production)
 
-By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes via the PVE cluster filesystem. For production deployments, move the token into a private keyfile that only root can read.
+The plugin saves the key you entered in `/etc/pve/priv/truenas-<storeid>.key`. Only root can read that file, and Proxmox VE copies it to every node, so there is nothing more to do.
 
-Run these commands **once, on any node of the cluster**, after adding the storage:
+To change the key later, enter the new one in the storage's edit dialog. Every node uses it right away.
 
-```bash
-# Replace 'truenas-vms' with your actual storage ID
-STORAGEID="truenas-vms"
-KEYFILE="/etc/pve/priv/truenas-${STORAGEID}.key"
-
-# Write the token to the keyfile (replace the value with your actual token)
-echo -n "your-api-token-here" > "$KEYFILE"
-chmod 600 "$KEYFILE"
-
-# Remove the token from storage.cfg now that the keyfile is in place
-pvesm set "$STORAGEID" --truenas_api_key ""
-```
-
-The plugin automatically checks `/etc/pve/priv/truenas-<storeid>.key` at startup. If the file exists, it is used and `truenas_api_key` in storage.cfg is ignored.
-
-> **Note:** `/etc/pve/priv/` is on the cluster filesystem, so Proxmox VE copies the file to every node. Only root can read it.
+If you added the storage with a version before v4.4.0, its key may still be in `/etc/pve/storage.cfg`. See [Securing the API Token](../README.md#securing-the-api-token-recommended-for-production) in the README to move it.
 
 ---
 

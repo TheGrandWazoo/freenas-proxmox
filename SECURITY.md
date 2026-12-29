@@ -24,7 +24,7 @@ You will receive an acknowledgment within 72 hours. We aim to release a fix with
 
 ## Security Considerations for Operators
 
-- **API tokens are stored in `/etc/pve/storage.cfg`** which is readable only by root and replicated across the PVE cluster via `pmxcfs`. Treat cluster access accordingly.
+- **API tokens are stored in `/etc/pve/priv/truenas-<storeid>.key`** from v4.4.0. Only root can read the file, and `pmxcfs` replicates it across the PVE cluster. Older versions stored the token in `/etc/pve/storage.cfg`, where Proxmox users with access to the storage can read it through the API. [Move existing tokens and replace them](README.md#securing-the-api-token-recommended-for-production).
 - **Use API token authentication** rather than username/password. Tokens can be revoked individually without changing your TrueNAS user password.
 - **Enable SSL** on the TrueNAS API connection. The plugin accepts self-signed certificates (SSL verification is relaxed) — use a private CA or valid certificate where possible.
 - **Scope API tokens** to the minimum required permissions on TrueNAS if your version supports scoped tokens.

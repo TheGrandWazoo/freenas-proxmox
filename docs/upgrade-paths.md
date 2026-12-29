@@ -103,7 +103,7 @@ The upgrade is an **in-place `apt upgrade`**. VM disks are not moved and running
     done
   done
   ```
-- **Check the API key.** v4 reads the same `truenas_api_key` in `storage.cfg`, or `/etc/pve/priv/truenas-<storeid>.key` if that file exists (supported since v3.0). If a SCALE host was upgraded to 25.04, make sure its key wasn't revoked. See the README entry *API key stops working after upgrading TrueNAS SCALE to 25.04*.
+- **Check the API key.** From v4.4.0, new keys are saved in a file that only root can read. After upgrading every node, [move existing keys there](../README.md#securing-the-api-token-recommended-for-production). v4 reads the same `truenas_api_key` in `storage.cfg`, or `/etc/pve/priv/truenas-<storeid>.key` if that file exists (supported since v3.0). If a SCALE host was upgraded to 25.04, make sure its key wasn't revoked. See the README entry *API key stops working after upgrading TrueNAS SCALE to 25.04*.
 
 ### 2. Switch the dist track to `v4` (every node)
 

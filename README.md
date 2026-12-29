@@ -385,7 +385,7 @@ After installation, **refresh your browser** to load the updated Proxmox UI. The
 |-------|-------|
 | ID | A short name, e.g. `truenas-vms`. Cannot be changed later. |
 | TrueNAS Host | IP or hostname of your TrueNAS server. Also used as the iSCSI portal address unless Portal IP is set separately. |
-| API Key | Paste the TrueNAS API key you generated. Leave blank at creation time only if you plan to use a [keyfile](#securing-the-api-token-recommended-for-production) instead. |
+| API Key | Paste the TrueNAS API key you generated. It is saved in a [file that only root can read](#securing-the-api-token-recommended-for-production). Leave blank to use a key file you created yourself. |
 | Pool / Dataset Path | The ZFS pool or dataset path where VM disks are created, e.g. `tank` or `tank/proxmox/vdisks`. |
 | Sub-dataset | Optional — extra sub-path appended below Pool / Dataset Path. Leave blank in most cases. |
 | Shared | Enabled (required for clusters). |
@@ -421,19 +421,23 @@ The default, `images`, allows both, so existing storages don't change. Upgrade *
 
 ### Securing the API Token (Recommended for Production)
 
-By default the API token is stored in `/etc/pve/storage.cfg`, which is replicated in plaintext across all cluster nodes. For production deployments, move it into a private keyfile that only root can read:
+From v4.4.0, the plugin saves the API key in `/etc/pve/priv/truenas-<storeid>.key`. Only root can read that file, and Proxmox VE copies it to every node. You don't have to create it: enter the key when you add the storage, in the web UI or with `pvesm add`. To use a file you made yourself, leave the key blank.
+
+**Storages from before v4.4.0** may still have the key in `/etc/pve/storage.cfg`. There, the Proxmox API shows it to every user who can audit the storage or allocate space on it. Those storages keep working, and the plugin logs a notice for each. The key moves to the file the next time you change the storage. To move it now, upgrade every node first, then run this once on any node:
 
 ```bash
-# Run once, on any node of the cluster — replace 'truenas-vms' with your actual storage ID
-STORAGEID="truenas-vms"
-KEYFILE="/etc/pve/priv/truenas-${STORAGEID}.key"
-
-echo -n "your-api-token-here" > "$KEYFILE"
-chmod 600 "$KEYFILE"
-pvesm set "$STORAGEID" --truenas_api_key ""
+pvesm set truenas-vms --truenas_api_key ""   # use your storage ID
+grep truenas_api_key /etc/pve/storage.cfg    # no output: no keys left there
 ```
 
-The plugin checks `/etc/pve/priv/truenas-<storeid>.key` automatically; if it exists, it's used and `truenas_api_key` in `storage.cfg` is ignored. `/etc/pve/priv/` is on the cluster filesystem, so Proxmox VE copies the file to every node, and only root can read it there.
+Then create a new key in TrueNAS, set it as shown below, and delete the old one, because others may have seen it.
+
+**To change the key**, enter the new one in the storage's edit dialog, or run `pvesm set <storeid> --truenas_api_key <new-key>`. Every node uses it right away, without a restart.
+
+- Clearing the key never deletes the file. Removing the storage does.
+- On nodes with storage API 12 (early PVE 9 releases), the plugin can't remove the old copy from `storage.cfg`. Run `pvesm set <storeid> --delete truenas_api_key` there instead.
+- Versions before v4.4.0 use the file too, but save a changed key in `storage.cfg`, where the file overrides it. While nodes run different versions, or after a downgrade, change the key on a v4.4.0 node or edit the file.
+- Terraform and other tools can no longer read the key back from the Proxmox API, and may report a difference.
 
 ### ZFS Block Size
 
@@ -718,6 +722,20 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 - Upgrade.
 - If you can't upgrade yet, `systemctl reload pvestatd pvedaemon` on the affected nodes clears it until TrueNAS ends the session again.
 - To check whether a node is affected: `journalctl -u pvestatd --since -1h | grep -c ENOTAUTHENTICATED`.
+
+### `the API key is still in /etc/pve/storage.cfg`
+
+**Symptom:** the journal has this notice for a TrueNAS storage after upgrading to v4.4.0. The storage works normally.
+
+**Cause:** the storage was added before v4.4.0, and other Proxmox users may be able to read its key.
+
+**Fix:** run the command in the notice. See [Securing the API Token](#securing-the-api-token-recommended-for-production).
+
+### `an API key is required` or `would have no API key`
+
+**Cause:** you added a storage without a key, or cleared its key, and there is no key in `/etc/pve/priv/truenas-<storeid>.key`.
+
+**Fix:** enter the key, or create the file first. The file name must contain the exact storage ID.
 
 ### `Plugin "PVE::Storage::Custom::TrueNAS" is implementing an older storage API, an upgrade is recommended`
 
