@@ -52,6 +52,7 @@ use HTTP::Request                ();
 use URI::Escape                  qw(uri_escape uri_unescape);
 use Sys::Syslog                  qw(syslog);
 use IO::Socket::SSL              qw(SSL_VERIFY_NONE SSL_VERIFY_PEER);
+use Scalar::Util                 qw(refaddr weaken);
 use Protocol::WebSocket::Client  ();
 
 use PVE::Storage::Plugin;
@@ -62,6 +63,9 @@ our $VERSION = '4.3.0';
 
 # Per-host runtime state cache
 my $state = {};
+
+# Where the per-storage API key files live (ADR-018). Only the tests change it.
+our $KEY_DIR = '/etc/pve/priv';
 
 # ── Plugin identity ───────────────────────────────────────────────────────────
 
@@ -123,6 +127,9 @@ sub plugindata {
         content => [ $content, { images => 1 } ],
         format  => [ { raw => 1 }, 'raw' ],
         meta    => { 'display-name' => 'TrueNAS (ZFS/iSCSI)' },
+        # PVE keeps this out of storage.cfg and hands it to the on_*_hook
+        # methods, which store it in the key file (ADR-018).
+        'sensitive-properties' => { truenas_api_key => 1 },
         'advanced-properties' => {
             truenas_dataset   => 1,
             truenas_portal_ip => 1,
@@ -132,7 +139,6 @@ sub plugindata {
 }
 
 sub properties {
-    my ($class) = @_;
     return {
         truenas_host => {
             title       => 'TrueNAS Host',
@@ -142,11 +148,9 @@ sub properties {
         truenas_api_key => {
             title       => 'API Key',
             description => "TrueNAS API key (Bearer token). "
-                         . "Leave blank to use /etc/pve/priv/truenas-<storeid>.key instead.",
+                         . "Saved in /etc/pve/priv/truenas-<storeid>.key, which only root can "
+                         . "read. Leave blank to use an existing key file.",
             type        => 'string',
-            # Masks the field in PVE 9.3's generated dialog. The key is still
-            # stored in storage.cfg unless a key file is used (#341).
-            ($class->api() >= 17 ? (sensitive => 1) : ()),
         },
         truenas_ssl => {
             title       => 'Use SSL',
@@ -231,31 +235,174 @@ sub _ua {
     return $state->{$host}{ua};
 }
 
-# Resolves the API token from /etc/pve/priv/truenas-<storeid>.key (preferred)
-# or truenas_api_key in storage.cfg (backwards compat). Caches in $state so
-# the keyfile is read at most once per daemon session per host.
+sub _key_file { my ($storeid) = @_; return "$KEY_DIR/truenas-$storeid.key"; }
+
+# Returns the key in $storeid's key file: undef if there is no file, '' if the
+# file is empty.
+sub _read_key_file {
+    my ($storeid) = @_;
+    my $keyfile = _key_file($storeid);
+    open(my $fh, '<', $keyfile) or do {
+        return if $!{ENOENT};
+        die "Cannot read TrueNAS token file '$keyfile': $!\n";
+    };
+    my $token = do { local $/; <$fh> } // '';
+    close $fh;
+    $token =~ s/\s+\z//;
+    return $token;
+}
+
+# Makes the API token for $storeid the current one for its host. It comes from
+# the key file or, for storages from before v4.4.0, from storage.cfg. The file
+# is read every time so that a changed key works on every node without a daemon
+# restart; it is small and pmxcfs keeps it in memory. Every entry point calls
+# this before its first API call, so two storages on one host each use their
+# own key.
 sub _resolve_token {
     my ($storeid, $scfg) = @_;
-    my $host = $scfg->{truenas_host};
-    return if $state->{$host}{api_token};
+    my $keyfile = _key_file($storeid);
+    my $stored  = $scfg->{truenas_api_key} // '';
 
-    my $keyfile = "/etc/pve/priv/truenas-$storeid.key";
-    if (-r $keyfile) {
-        open(my $fh, '<', $keyfile)
-            or die "Cannot read TrueNAS token file '$keyfile': $!\n";
-        my $token = do { local $/; <$fh> };
-        close $fh;
-        $token =~ s/\s+\z//;
-        die "TrueNAS token file '$keyfile' is empty\n" unless length $token;
-        $state->{$host}{api_token} = $token;
+    my $token = _read_key_file($storeid);
+    die "TrueNAS token file '$keyfile' is empty\n" if defined $token && !length $token;
+    $token //= $stored;
+    die "TrueNAS API token not configured for storage '$storeid'. "
+      . "Set it with: pvesm set $storeid --truenas_api_key <key>\n"
+        unless length $token;
+
+    _notice_stored_key($storeid) if length $stored;
+
+    my $host_state = $state->{ $scfg->{truenas_host} } //= {};
+    if (($host_state->{api_token} // '') ne $token) {
+        # Version detection may have failed because of the previous key.
+        delete $host_state->{transport} unless length($host_state->{version} // '');
+        $host_state->{api_token} = $token;
+    }
+    return;
+}
+
+# ── Private: API key storage (ADR-018) ───────────────────────────────────────
+
+# The command that removes the copy of the key from storage.cfg. Before API 13
+# the plugin cannot remove it itself, so PVE has to be told to delete it.
+sub _clear_key_command {
+    my ($storeid) = @_;
+    return "pvesm set $storeid "
+         . (__PACKAGE__->api() >= 13 ? '--truenas_api_key ""' : '--delete truenas_api_key');
+}
+
+# Logs once per process that a storage still has its key in storage.cfg.
+my %stored_key_noticed;
+sub _notice_stored_key {
+    my ($storeid) = @_;
+    return if $stored_key_noticed{$storeid}++;
+    _log('notice', "$storeid: the API key is still in /etc/pve/storage.cfg, where other users may "
+                 . "be able to read it. To move it to " . _key_file($storeid) . ", run: "
+                 . _clear_key_command($storeid));
+    return;
+}
+
+# Trims a key the user entered. Refuses one that can't be a key, since it would
+# break the file or the HTTP header it is sent in.
+sub _clean_key {
+    my ($key) = @_;
+    $key //= '';
+    $key =~ s/\A\s+|\s+\z//g;
+    die "truenas_api_key must not contain spaces, line breaks or non-ASCII characters\n"
+        if $key =~ /[^\x21-\x7e]/;
+    return $key;
+}
+
+sub _write_key_file {
+    my ($storeid, $key) = @_;
+    PVE::Tools::file_set_contents(_key_file($storeid), "$key\n", oct('0600'));
+    _log('info', "$storeid: API key saved in " . _key_file($storeid));
+    return;
+}
+
+# Brings the key file up to date when a storage is changed. $stored is the key
+# in storage.cfg, if any. The file is never deleted here: users were told to
+# create it and then clear truenas_api_key, so it may be the only copy.
+sub _update_key_file {
+    my ($storeid, $stored, $sensitive) = @_;
+    $stored //= '';
+    my $new = _clean_key($sensitive->{truenas_api_key});
+
+    # Our edit dialog sends the stored key back on every save, so that one is
+    # not a new key and must not replace the one in the file.
+    if (length $new && $new ne $stored) {
+        _write_key_file($storeid, $new);
+    } elsif (!length(_read_key_file($storeid) // '')) {
+        if (length $stored) {
+            _write_key_file($storeid, $stored);
+        } elsif (exists $sensitive->{truenas_api_key}) {
+            die "storage '$storeid' would have no API key: there is no key in "
+              . _key_file($storeid) . "\n";
+        }
+    }
+    return;
+}
+
+# ── Configuration hooks (ADR-018) ─────────────────────────────────────────────
+# PVE calls these with the storage configuration locked.
+
+# Weak references to the configurations of storages added with a key file that
+# was already there. If the first activation fails, PVE passes that same
+# reference to on_delete_hook, which must then leave the file alone. A later
+# removal passes a newly read configuration.
+my %added_with_existing_file;
+
+sub on_add_hook {
+    my ($class, $storeid, $scfg, %sensitive) = @_;
+    my $new      = _clean_key($sensitive{truenas_api_key});
+    my $existing = _read_key_file($storeid) // '';
+    my $keyfile  = _key_file($storeid);
+
+    die "an API key is required: set truenas_api_key or create $keyfile\n"
+        unless length $new || length $existing;
+
+    delete $added_with_existing_file{$storeid};
+    if (!length $new || $new eq $existing) {
+        weaken($added_with_existing_file{$storeid} = $scfg);
         return;
     }
+    warn "replacing the API key in the existing file $keyfile\n" if length $existing;
+    _write_key_file($storeid, $new);
+    return;
+}
 
-    die "TrueNAS API token not configured for storage '$storeid'. "
-      . "Set truenas_api_key in storage.cfg or create $keyfile\n"
-        unless $scfg->{truenas_api_key};
+# Storage API 13 and newer. $scfg is the configuration that PVE writes
+# afterwards, so deleting the key here removes it from storage.cfg.
+sub on_update_hook_full {
+    my ($class, $storeid, $scfg, $update, $delete, $sensitive) = @_;
+    _update_key_file($storeid, $scfg->{truenas_api_key}, $sensitive // {});
+    delete $scfg->{truenas_api_key};
+    return;
+}
 
-    $state->{$host}{api_token} = $scfg->{truenas_api_key};
+# Storage API 12, which does not pass the current configuration. The copy in
+# storage.cfg can only be read, and goes away only if the user deletes it.
+sub on_update_hook {
+    my ($class, $storeid, $update, %sensitive) = @_;
+    return unless exists $sensitive{truenas_api_key};
+
+    my $scfg   = PVE::Storage::config()->{ids}{$storeid} // {};
+    my $stored = $scfg->{truenas_api_key} // '';
+    _update_key_file($storeid, $stored, \%sensitive);
+    warn "the old API key is still in /etc/pve/storage.cfg, to remove it run: "
+       . _clear_key_command($storeid) . "\n"
+        if length $stored && defined $sensitive{truenas_api_key};
+    return;
+}
+
+sub on_delete_hook {
+    my ($class, $storeid, $scfg) = @_;
+    my $added = delete $added_with_existing_file{$storeid};
+    return if $added && ref $scfg && refaddr($added) == refaddr($scfg);
+
+    my $keyfile = _key_file($storeid);
+    unlink($keyfile) or $!{ENOENT}
+        or warn "could not remove the API key file $keyfile: $!\n";
     return;
 }
 
@@ -414,10 +561,19 @@ sub _ws_client {
     );
 }
 
-# Closes and forgets the cached connection for $host, if any.
-sub _ws_drop {
+# The cached connection for $host that is logged in with the current key. They
+# are kept per key, so a changed key logs in again (ADR-018).
+sub _ws_cached {
     my ($host) = @_;
-    my $ws = delete $state->{$host}{ws} or return;
+    return $state->{$host}{ws}{ $state->{$host}{api_token} // '' };
+}
+
+# Closes and forgets the cached connection for $host, if any: the one for
+# $token, by default the current key.
+sub _ws_drop {
+    my ($host, $token) = @_;
+    $token //= $state->{$host}{api_token} // '';
+    my $ws = delete $state->{$host}{ws}{$token} or return;
     eval { $ws->{sock}->close(SSL_no_shutdown => 1) };
     return;
 }
@@ -493,13 +649,20 @@ sub _ws_pump {
 sub _ws_connect {
     my ($scfg) = @_;
     my $host = $scfg->{truenas_host};
-    if (my $cached = $state->{$host}{ws}) {
+    if (my $cached = _ws_cached($host)) {
         return $cached if _ws_reusable($scfg, $cached);
         _ws_drop($host);
     }
 
     my $token = $state->{$host}{api_token}
         or die "TrueNAS API token not resolved for '$host'\n";
+
+    # Connections of a replaced key are never used again. Close those that
+    # TrueNAS has ended.
+    my $conns = $state->{$host}{ws} // {};
+    for my $other (keys %$conns) {
+        _ws_drop($host, $other) unless _ws_quiet($conns->{$other});
+    }
 
     my $sock = IO::Socket::SSL->new(
         PeerHost        => $host,
@@ -542,7 +705,7 @@ sub _ws_connect {
     my $deadline = time() + 30;
     _ws_pump($scfg, $sock, $client, $deadline, 'handshake') until $handshake_done;
 
-    $state->{$host}{ws} = {
+    $state->{$host}{ws}{$token} = {
         sock      => $sock,
         client    => $client,
         inbound   => \@inbound,
@@ -563,7 +726,7 @@ sub _ws_connect {
         die "TrueNAS WebSocket auth failed for $host: $reason\n";
     }
 
-    return $state->{$host}{ws};
+    return _ws_cached($host);
 }
 
 # True if a JSON-RPC response envelope says the connection is not logged in.
@@ -587,7 +750,7 @@ sub _ws_not_authenticated {
 sub _ws_call {
     my ($scfg, $method, $params, $timeout) = @_;
     my $host = $scfg->{truenas_host};
-    my $ws   = $state->{$host}{ws}
+    my $ws   = _ws_cached($host)
         or die "TrueNAS WebSocket connection not established for '$host'\n";
 
     my $id  = $ws->{next_id}++;

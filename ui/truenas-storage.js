@@ -92,12 +92,12 @@ Ext.define('PVE.storage.TrueNASInputPanel', {
                 fieldLabel: gettext('API Key'),
                 name: 'truenas_api_key',
                 inputType: 'password',
-                allowBlank: !me.isCreate,
+                allowBlank: true, // the server refuses if there is no key file either
                 autoComplete: false,
                 // 'new-password' prevents browser from filling a saved password here
                 inputAttrTpl: 'autocomplete="new-password"',
                 emptyText: me.isCreate
-                    ? gettext('Paste API key from TrueNAS UI')
+                    ? gettext('Paste API key (blank: use existing key file)')
                     : gettext('unchanged — paste new key to change'),
                 triggers: {
                     reveal: {

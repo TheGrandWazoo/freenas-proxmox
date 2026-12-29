@@ -100,7 +100,8 @@ for my $ver (16, 17) {
         ok($props{$name}{title}, "API $ver: $name has a title");
         unlike($props{$name}{description}, qr/[^\x00-\x7f]/, "API $ver: $name description is ASCII");
     }
-    is($props{truenas_api_key}{sensitive} // 0, $ver >= 17 ? 1 : 0, "API $ver: API key sensitive flag");
+    is_deeply(with_apiver($ver, sub { $_->plugindata->{'sensitive-properties'} }), { truenas_api_key => 1 },
+        "API $ver: $_ keeps the API key out of storage.cfg") for $TN, $MP;
 }
 
 # ── API 16 name/format helpers ────────────────────────────────────────────────

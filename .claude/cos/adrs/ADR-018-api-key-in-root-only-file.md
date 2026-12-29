@@ -1,10 +1,10 @@
 # ADR-018: Store the TrueNAS API Key in a Root-Only File
 
 **Date**: 2026-12-29
-**Status**: Draft
+**Status**: Accepted
 **Deciders**: Kevin Adams
 **Issue**: [#341](https://github.com/TheGrandWazoo/freenas-proxmox/issues/341)
-**Release**: v4.4.0 (proposed)
+**Release**: v4.4.0
 
 ## Context
 
