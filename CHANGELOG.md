@@ -29,7 +29,9 @@ Milestone: *v4.4.0 — API key in a root-only file*.
 - A changed key takes effect on every node right away, without restarting
   services.
 - The API key can be left blank when adding a storage if the key file exists.
-  Without a key or a file, adding the storage is refused.
+  Without a key or a file, adding the storage is refused. Reload the web UI
+  with Ctrl+Shift+R after upgrading: until then the browser may keep the old
+  dialog, which still requires a key.
 - Removing a storage also removes its key file.
 - Terraform and other tools can no longer read the key back from the Proxmox
   API, and may report a difference.

@@ -731,6 +731,12 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 
 **Fix:** run the command in the notice. See [Securing the API Token](#securing-the-api-token-recommended-for-production).
 
+### The Add button stays disabled until an API key is entered
+
+**Cause:** the browser is still running the storage dialog from before v4.4.0. The plugin's script keeps the same address when the plugin is upgraded, so the browser can keep its cached copy.
+
+**Fix:** reload the web UI with **Ctrl+Shift+R** (**Cmd+Shift+R** on a Mac), or open it in a private window. The API Key field then reads "Paste API key (blank: use existing key file)".
+
 ### `an API key is required` or `would have no API key`
 
 **Cause:** you added a storage without a key, or cleared its key, and there is no key in `/etc/pve/priv/truenas-<storeid>.key`.
