@@ -459,13 +459,27 @@ Not in this release: keeping the API key out of `storage.cfg` ([#341](https://gi
 
 ---
 
-## Planned — v4.4.0 (API key in a root-only file)
+## Released — v4.4.0 (API key in a root-only file)
+
+**Released:** 2026-12-30  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.4.0
 
 A key entered in the web UI or with `pvesm` was saved in `storage.cfg`, which other Proxmox users can read. The plugin now writes it to the root-only key file it has supported since v3.0. **Decision (2026-12-29):** existing keys move on the next change to the storage or on request, never during a package upgrade, and clearing the key never deletes the file ([ADR-018](.claude/cos/adrs/ADR-018-api-key-in-root-only-file.md)).
 
-| # | Title |
-|---|-------|
-| [#341](https://github.com/TheGrandWazoo/freenas-proxmox/issues/341) | Store the TrueNAS API key in a root-only file instead of `storage.cfg` |
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.3.1 (`libpve-storage-perl` 9.1.26) |
+| TrueNAS SCALE | 25.04.2.6 |
+| TrueNAS CORE | 13.0-U6.8 |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#341](https://github.com/TheGrandWazoo/freenas-proxmox/issues/341) | API key kept in `/etc/pve/priv/truenas-<storeid>.key` instead of `storage.cfg`; changed keys used without a restart | 6517402 |
 
 ---
 
