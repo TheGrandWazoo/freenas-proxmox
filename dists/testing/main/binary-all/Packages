@@ -1,13 +1,13 @@
 Package: freenas-proxmox
-Version: 4.3.0~beta+0b6ed1d
+Version: 4.3.0~beta+6517402
 Architecture: all
 Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
 Depends: truenas-proxmox (>= 3.0.0)
-Filename: pool/testing/freenas-proxmox_4.3.0~beta+0b6ed1d_all.deb
-Size: 1662
-MD5sum: a7177bd991aba086dd525d28a7811097
-SHA1: 8bf1e3c725b5b6ea952453ba869fe94a9b340f19
-SHA256: 192991f0d22d8383df60d24c286e999b66ce257b45c76961e1cf900049157cf7
+Filename: pool/testing/freenas-proxmox_4.3.0~beta+6517402_all.deb
+Size: 1664
+MD5sum: f0a004dc824ebb57eb24687bbf074294
+SHA1: d6b61c6bf9fdf7685ec39069236f86f38f1b5611
+SHA256: 77218adcccf9e95f7362635c4244e4d428a687e6cb47c52cbbbe094ea1aaaecb
 Section: perl
 Priority: optional
 Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
@@ -21,17 +21,17 @@ Description: Transitional package — replaced by truenas-proxmox
  The freenas-proxmox package name will not exist in v4.0.
 
 Package: truenas-proxmox
-Version: 4.3.0~beta+0b6ed1d
+Version: 4.3.0~beta+6517402
 Architecture: all
 Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
 Depends: librest-client-perl, open-iscsi, libprotocol-websocket-perl, libio-socket-ssl-perl
 Breaks: freenas-proxmox (<< 3.0.0)
 Replaces: freenas-proxmox
-Filename: pool/testing/truenas-proxmox_4.3.0~beta+0b6ed1d_all.deb
-Size: 32356
-MD5sum: 940cef1f46486edda976e61912af480a
-SHA1: 7670fbe63990b8e491e039754fecf5ac8daacc55
-SHA256: 78d487c323e52827186ccba56235f44c529103251f52dc1652d0e812d19a6ebb
+Filename: pool/testing/truenas-proxmox_4.3.0~beta+6517402_all.deb
+Size: 34358
+MD5sum: 3c10df75a1122a22047e466c241f419f
+SHA1: 9026418e3a98d2732a2e900e0c5636875216043c
+SHA256: 308656155e7a28b0e45a68ec4f8519bb4213b3406d903c91a7efeef805a1a2b0
 Section: perl
 Priority: optional
 Homepage: https://github.com/TheGrandWazoo/truenas-proxmox

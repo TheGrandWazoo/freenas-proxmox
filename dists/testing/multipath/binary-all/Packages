@@ -1,13 +1,13 @@
 Package: truenas-proxmox-multipath
-Version: 4.3.0~beta+0b6ed1d
+Version: 4.3.0~beta+6517402
 Architecture: all
 Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
-Depends: truenas-proxmox (= 4.3.0~beta+0b6ed1d), open-iscsi, multipath-tools
-Filename: pool/multipath/testing/truenas-proxmox-multipath_4.3.0~beta+0b6ed1d_all.deb
-Size: 10106
-MD5sum: 74300e37c8361281380d1bcc8e6a4b47
-SHA1: c4600b472de541ba3f7b1aa0d5497a3eae489b01
-SHA256: ff4a6141267f2561efb83f25a2034fa8560e2e89e62fa60ec52637bf50ae6e85
+Depends: truenas-proxmox (= 4.3.0~beta+6517402), open-iscsi, multipath-tools
+Filename: pool/multipath/testing/truenas-proxmox-multipath_4.3.0~beta+6517402_all.deb
+Size: 10142
+MD5sum: 86f9f62d6773baad05dae018e765354f
+SHA1: b0c98b46998070302d2420bf90ca145f01b15119
+SHA256: de36c7c847969b7344ad7c4bffa911ab03cfb17208f330a5e3f95b26b661eb08
 Section: perl
 Priority: optional
 Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
