@@ -56,7 +56,7 @@ version-numbered `release/N.x` archive name. `master` no longer exists (renamed 
 
 ## Authentication
 
-- **Bearer Token** (required): `truenas_api_key` in PVE storage config, or `/etc/pve/priv/truenas-<storeid>.key` (preferred, #261)
+- **Bearer Token** (required): stored in `/etc/pve/priv/truenas-<storeid>.key`, written by the plugin's `on_*_hook` methods (ADR-018). `truenas_api_key` in `storage.cfg` still works for storages from before v4.4.0
 
 Basic auth (`freenas_user` / `freenas_password`) was removed in v3.0. Bearer token is the only supported mode.
 

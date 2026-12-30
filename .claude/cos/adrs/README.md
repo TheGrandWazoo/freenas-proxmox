@@ -40,3 +40,4 @@ ADRs document significant decisions made about this project. They follow an RFC-
 | ADR-015 | *Reserved for #322 (detach from the fork network) — not yet written* | — |
 | [ADR-016](ADR-016-status-reports-storage-dataset.md) | status() Reports the Storage's Dataset, Not the Pool Root | Accepted |
 | [ADR-017](ADR-017-dpkg-trigger-for-ui-script-tag.md) | dpkg Trigger to Restore the Web UI Script Tag | Accepted |
+| [ADR-018](ADR-018-api-key-in-root-only-file.md) | Store the TrueNAS API Key in a Root-Only File | Accepted |

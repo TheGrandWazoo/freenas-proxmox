@@ -186,16 +186,16 @@ For live VM migration across cluster nodes (if needed), the `tpmstate0` disk mus
 
 ## API key security
 
-v2.x stored credentials in `/etc/pve/storage.cfg` in plain text. v3.0 supports the same (`truenas_api_key` in the config file), but also supports a keyfile that only root can read:
+v2.x stored credentials in `/etc/pve/storage.cfg` in plain text. From v4.4.0, the plugin saves the key you enter in `/etc/pve/priv/truenas-<storeid>.key`, which only root can read.
+
+v3.x and v4.0 to v4.3 read that file too, but you have to create it yourself:
 
 ```bash
 # Run once, on any node. The file name is truenas-<storeid>.key;
 # this example is for a storage named 'truenas-v3'.
 echo "1-YourKeyHere" > /etc/pve/priv/truenas-truenas-v3.key
-chmod 600 /etc/pve/priv/truenas-truenas-v3.key
+pvesm set truenas-v3 --truenas_api_key ""
 ```
-
-The plugin looks for `/etc/pve/priv/truenas-<storeid>.key` and prefers it over the config file value. This keeps the API key out of `storage.cfg`.
 
 ---
 

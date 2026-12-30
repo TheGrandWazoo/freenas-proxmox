@@ -64,3 +64,5 @@ The token is a long random string; it goes in the `truenas_secret` field. No use
 
 - Tokens should be scoped to minimum needed permissions if TrueNAS supports scoped tokens
 - The secret is stored in `/etc/pve/storage.cfg` (PVE cluster config) — it is not encrypted but the file is only readable by root
+
+> **Correction (2026-12-29):** `storage.cfg` is also readable by the `www-data` group, and the API returns its contents to users with access to the storage. [ADR-018](ADR-018-api-key-in-root-only-file.md) moves the key to a root-only file.

@@ -170,10 +170,14 @@ handles it.
 
 ### Authentication
 
-All requests use `Authorization: Bearer <token>` with the API key stored in `truenas_api_key` in storage.cfg. Basic auth was removed in v3.0 (ADR-005). The API key is generated in TrueNAS under:
+All requests use `Authorization: Bearer <token>` with the API key from `/etc/pve/priv/truenas-<storeid>.key`. Basic auth was removed in v3.0 (ADR-005). The API key is generated in TrueNAS under:
 
 - SCALE: System Settings → API Keys → Add
 - CORE 13: gear icon (top right) → API Keys → Add
+
+`truenas_api_key` is listed in `sensitive-properties`, so PVE never writes it to `storage.cfg`. It passes the key to the plugin's `on_add_hook` and `on_update_hook_full` (`on_update_hook` on storage API 12), which write the file. `on_delete_hook` removes it. A key that is still in `storage.cfg` from before v4.4.0 works, and moves to the file on the next change.
+
+Every entry point calls `_resolve_token`, which reads the file each time and makes that key the current one for the host. WebSocket connections are cached per host and key, so a changed key takes effect without a daemon restart. See [ADR-018](../.claude/cos/adrs/ADR-018-api-key-in-root-only-file.md).
 
 ### Transport
 
@@ -189,7 +193,7 @@ sub _api {
 
     my $url = "$scheme://$scfg->{truenas_host}/api/v2.0$path";
     my $req = HTTP::Request->new(uc($method) => $url);
-    $req->header('Authorization' => "Bearer $scfg->{truenas_api_key}");
+    $req->header('Authorization' => "Bearer $token");
     $req->content(encode_json($data)) if defined $data;
 
     my $res = _ua($scfg)->request($req);
@@ -295,7 +299,7 @@ Authentication is `auth.login_with_api_key` — a single positional
 `[api_key]` param, no username needed. This is deliberately **not** the
 newer `auth.login_ex`, even though that's the more future-proof call:
 `login_ex` requires a `username` field the plugin has no way to know for an
-arbitrary API key (`storage.cfg` only ever asks for the key itself), and live
+arbitrary API key (the storage settings only ever ask for the key itself), and live
 testing found it fails unpredictably depending on which account happens to
 own a given key (ADR-012 has the full story, including a real TrueNAS
 auth-state bug hit while testing `login_ex` retries on one connection).

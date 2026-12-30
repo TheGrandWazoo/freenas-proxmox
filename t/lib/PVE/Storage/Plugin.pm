@@ -7,6 +7,8 @@ package PVE::Storage::Plugin;
 use strict;
 use warnings;
 
+use PVE::Tools ();
+
 sub new          { return bless {}, shift; }
 sub register     { return; }
 sub lookup_types { return []; }

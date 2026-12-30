@@ -8,6 +8,40 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased]
+
+API keys are kept in a file that only root can read, not in `storage.cfg`.
+Existing storages keep working, but **you have to move their keys yourself**
+if you don't want to wait until the next change to the storage: see
+[Securing the API Token](README.md#securing-the-api-token-recommended-for-production).
+Milestone: *v4.4.0 — API key in a root-only file*.
+
+### Security
+- **The API key is no longer saved in `/etc/pve/storage.cfg`** (#341,
+  ADR-018). There, the Proxmox API shows it to every user who can audit the
+  storage or allocate space on it. The plugin now saves it in
+  `/etc/pve/priv/truenas-<storeid>.key`. A key that is still in `storage.cfg`
+  moves there the next time the storage is changed, or with
+  `pvesm set <storeid> --truenas_api_key ""`. Create a new key in TrueNAS
+  afterwards, because others may have seen the old one.
+
+### Changed
+- A changed key takes effect on every node right away, without restarting
+  services.
+- The API key can be left blank when adding a storage if the key file exists.
+  Without a key or a file, adding the storage is refused. Reload the web UI
+  with Ctrl+Shift+R after upgrading: until then the browser may keep the old
+  dialog, which still requires a key.
+- Removing a storage also removes its key file.
+- Terraform and other tools can no longer read the key back from the Proxmox
+  API, and may report a difference.
+
+### Fixed
+- Two storages on the same TrueNAS host with different keys both used
+  whichever key was read first.
+
+---
+
 ## [4.3.0] — 2026-12-28
 
 The "older storage API" warning is gone on PVE 9.3, and a storage can be
