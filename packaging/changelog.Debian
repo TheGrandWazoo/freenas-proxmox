@@ -1,3 +1,15 @@
+truenas-proxmox (4.4.0-1) trixie; urgency=medium
+
+  * Keep the API key in /etc/pve/priv/truenas-<storeid>.key, which only root
+    can read, instead of in storage.cfg (#341, ADR-018). A key that is still
+    in storage.cfg moves to the file on the next change to the storage, or
+    with: pvesm set <storeid> --truenas_api_key ""
+  * A changed key is used on every node without restarting services
+  * Two storages on one TrueNAS host each use their own key
+  * Reload the web UI after upgrading to get the new API key field
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Wed, 30 Dec 2026 12:00:00 +0000
+
 truenas-proxmox (4.3.0-1) trixie; urgency=medium
 
   * Support PVE storage API 17 (PVE 9.3): no more "older storage API"

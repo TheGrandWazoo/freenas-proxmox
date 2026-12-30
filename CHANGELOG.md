@@ -8,7 +8,7 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased]
+## [4.4.0] — 2026-12-30
 
 API keys are kept in a file that only root can read, not in `storage.cfg`.
 Existing storages keep working, but **you have to move their keys yourself**
@@ -39,6 +39,23 @@ Milestone: *v4.4.0 — API key in a root-only file*.
 ### Fixed
 - Two storages on the same TrueNAS host with different keys both used
   whichever key was read first.
+
+### Verified
+- 249 unit tests, 21 of them new. They cover adding, changing, clearing and
+  removing a key on both storage types, on storage API 12 and 17.
+- On all four lab nodes (PVE 9.3.1) with a dev build, 61 of 61 checks passed
+  with temporary storages on SCALE 25.04 (WebSocket) and CORE 13 (REST):
+  - the key is kept out of `storage.cfg` and out of `GET /storage`
+  - a key still in `storage.cfg` moves to the file on the next change
+  - a failed add keeps a key file the user created
+  - a changed key is used at once by the services on every node
+  - two storages on one host each use their own key
+  - mixed versions and a downgrade to 4.3.0 behave as described above
+- In the web UI on pve01, adding a storage with a blank key and an existing
+  file, refusing one with neither, and editing without retyping the key all
+  worked, after a browser reload.
+- Not tested live: SCALE 25.10 and a multipath storage. Both use the same
+  code as the storages that were tested.
 
 ---
 
