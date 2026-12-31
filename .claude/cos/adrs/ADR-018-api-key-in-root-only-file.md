@@ -125,3 +125,13 @@ file can be used. The server refuses the request if there is no key at all.
   and WebSocket.
 - Two storages on one host with different keys.
 - A downgrade to 4.3.0, and a cluster with mixed versions.
+
+## Amendment (2026-12-31, v4.4.1, #347)
+
+Rule 3 is extended: a failed add that **replaced** an existing key file puts
+the old contents back, instead of deleting the file it wrote. v4.4.0 deleted
+it, which lost the only copy of a working key when the new key was mistyped.
+
+`activate_storage` now makes one uncached call with the storage's key, once
+per key and process. Before, a cached per-host response let a wrong key pass,
+so PVE never rolled back such an add.

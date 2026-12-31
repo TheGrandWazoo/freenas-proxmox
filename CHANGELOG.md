@@ -8,6 +8,26 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased]
+
+Fixes for v4.4.0's key handling. Upgrade before you add a storage whose key
+file already exists. Milestone: *v4.4.1 — API key fixes*.
+
+### Fixed
+- **Adding a storage with a wrong key could delete its existing key file**
+  (#347). If `/etc/pve/priv/truenas-<storeid>.key` already existed and the
+  storage was added with a different key that did not work, v4.4.0 replaced
+  the file and then deleted it when PVE undid the failed add. The old key is
+  now put back.
+- **A wrong key could be accepted when adding a storage in the web UI**
+  (#347). Activation used a response cached per TrueNAS host, so in the
+  long-running `pvedaemon` a wrong key passed, and the storage only failed
+  later. Activation now checks the key once per key and process.
+- A key file with a Windows line ending or leading spaces now works. A file
+  that holds anything besides the key gives a clear error.
+
+---
+
 ## [4.4.0] — 2026-12-30
 
 API keys are kept in a file that only root can read, not in `storage.cfg`.
