@@ -1,3 +1,10 @@
+freenas-proxmox (4.4.1-1) trixie; urgency=low
+
+  * Version bump to match truenas-proxmox 4.4.1; no functional changes.
+    This entry also covers 3.2.3 to 4.4.0, which shipped without one (#348)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Thu, 31 Dec 2026 12:00:00 +0000
+
 freenas-proxmox (3.2.2-1) bookworm; urgency=low
 
   * Version bump to match truenas-proxmox 3.2.2; no functional changes
