@@ -2,13 +2,13 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/TheGrandWazoo/freenas-proxmox?sort=semver)](https://github.com/TheGrandWazoo/freenas-proxmox/releases/latest)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/TheGrandWazoo/freenas-proxmox/build.yml?branch=release%2F3.x&label=build)](https://github.com/TheGrandWazoo/freenas-proxmox/actions/workflows/build.yml)
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/TheGrandWazoo/freenas-proxmox/build.yml?branch=main&label=build)](https://github.com/TheGrandWazoo/freenas-proxmox/actions/workflows/build.yml)
 [![GitHub issues](https://img.shields.io/github/issues/TheGrandWazoo/freenas-proxmox)](https://github.com/TheGrandWazoo/freenas-proxmox/issues)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/TheGrandWazoo?label=Sponsors)](https://github.com/sponsors/TheGrandWazoo)
 
 > This plugin is maintained by one person and has 4 million downloads — used in production at ISPs and MSPs worldwide. If it saves you time or headaches, [please consider sponsoring](https://github.com/sponsors/TheGrandWazoo) to keep it actively maintained and funded.
 
-A Proxmox VE storage plugin that manages ZFS-over-iSCSI volumes on TrueNAS (CORE and SCALE) through the TrueNAS REST API — no SSH-based LUN management, no `iscsiadm` scripting.
+A Proxmox VE storage plugin that manages ZFS-over-iSCSI volumes on TrueNAS (CORE and SCALE) through the TrueNAS API (REST or WebSocket, chosen per host) — no SSH-based LUN management, no `iscsiadm` scripting.
 
 ---
 
@@ -49,7 +49,7 @@ This plugin is a native `PVE::Storage::Custom` type — Proxmox discovers it aut
 |:--------------:|:----------:|:------------:|:-------------:|:------:|
 | **4.x** *(stable)* | 9.x ✅ | 13.0-U6+ ✅ (REST) | Electric Eel (24.10) (REST), Fangtooth (25.04) ✅ (WebSocket), Goldeneye (25.10) ✅ (WebSocket) | Stable |
 | **3.x** | 8.4.x ✅ (3.0.0 only — v3.1+ needs PVE 9), 9.x ✅ | 13.0-U6+ ✅ | Electric Eel (24.10) ✅, Fangtooth (25.04) ✅, Goldeneye (25.10) ✅ | Maintenance (`release/3.x`) |
-| **2.x** *(stable)* | 7.x ⚠️, 8.0–8.3 ✅, 8.4.x ✅ | 11.3+ | 22.02+ | Active |
+| **2.x** *(legacy)* | 7.x ⚠️, 8.0–8.3 ✅, 8.4.x ✅ | 11.3+ | 22.02+ | Legacy, best effort |
 | **1.x** *(legacy)* | 5.x, 6.x | 11.x | — | Unsupported |
 
 Tested combinations are marked ✅. Untested combinations may work but are not validated. Check the [Releases page](https://github.com/TheGrandWazoo/freenas-proxmox/releases) for the specific versions tested against each release.
@@ -64,17 +64,15 @@ Tested combinations are marked ✅. Untested combinations may work but are not v
 
 > **Proxmox VE 8 users**
 >
-> v3.x is tested and working on PVE 8.4.x.
->
-> Proxmox VE 8 reached **end-of-life on 2026-08-31**. Plan your upgrade to PVE 9 — v3.x is already tested and fully supported there.
+> Proxmox VE 8 reached **end-of-life on 2026-08-31**. Plan your upgrade to PVE 9.
 >
 > v4.x requires PVE 9. It installs on PVE 8 but will not load there. v3.1+ also requires PVE 9 (ADR-009). On PVE 8 the only release that loads is **3.0.0**, from the `v3` track, pinned with `apt install truenas-proxmox=3.0.0-1 && apt-mark hold truenas-proxmox`. Unhold it when the node moves to PVE 9.
 
 > **Proxmox VE 9+ users**
 >
-> v3.x is tested and fully supported on PVE 9.x (tested: 9.2.3). The earlier LUN type mismatch in QEMU's blockdev layer ([#266](https://github.com/TheGrandWazoo/freenas-proxmox/issues/266)) was fixed in v3.1.0 — no known issues on PVE 9.
+> Use v4.x. v3.x also runs on PVE 9 and only gets important fixes. The earlier LUN type mismatch in QEMU's blockdev layer ([#266](https://github.com/TheGrandWazoo/freenas-proxmox/issues/266)) was fixed in v3.1.0.
 >
-> v2.x is not supported on PVE 9. Upgrade to v3.x if you're moving to PVE 9.
+> v2.x is not supported on PVE 9.
 
 > **Proxmox VE 5 or 6 users**
 >
@@ -598,12 +596,12 @@ This warning appears on TrueNAS SCALE when a zvol is created with a blocksize be
 
 ### API key stops working after upgrading TrueNAS SCALE to 25.04
 
-TrueNAS SCALE 25.04 **revokes all existing API keys** that were created with whitelisted methods during the upgrade. If you are using `truenas_token_auth` and your storage shows as unavailable after a SCALE 25.04 upgrade, your API key was revoked.
+TrueNAS SCALE 25.04 **revokes all existing API keys** that were created with whitelisted methods during the upgrade. If your storage shows as unavailable after a SCALE 25.04 upgrade, your API key was revoked.
 
 **Fix:**
 1. Log into the TrueNAS SCALE web UI
 2. Go to **Credentials → API Keys** and generate a new API key
-3. In Proxmox, edit the affected storage (**Datacenter → Storage → Edit**) and paste the new key into the **API Secret / Token** field
+3. In Proxmox, edit the affected storage (**Datacenter → Storage → Edit**) and paste the new key into the **API Key** field
 
 **Additionally**, TrueNAS SCALE 25.04 enforces HTTPS for API key authentication — keys transmitted over plain HTTP are automatically revoked. Ensure **Use SSL** is enabled in your Proxmox storage config when using token auth.
 

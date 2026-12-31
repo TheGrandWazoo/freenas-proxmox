@@ -519,6 +519,23 @@ Milestone: *v4.0.2 — Volume lifecycle fixes*.
   `pveproxy`/`pvedaemon` on a lab node now returns HTTP 200 and a working,
   `active` storage — this is the verification that matters for this release.
 
+## [3.2.7] — 2026-12-28 (v3.x backport)
+
+Released from `release/3.x`; see that branch's CHANGELOG for the full entry.
+Backports the v4.2.1 fix that keeps the storage panel in the web UI after a
+`pve-manager` upgrade (#335), and the key file doc corrections. Not
+backported: the SAN menu group (#338) and storage API 17 (#336).
+
+---
+
+## [3.2.6] — 2026-10-13 (v3.x backport)
+
+Released from `release/3.x`; see that branch's CHANGELOG for the full entry.
+Backports the v4.0.2 volume lifecycle fixes (#291, #292, #294, #299) for the
+REST transport.
+
+---
+
 ## [4.0.0] — 2026-08-31 — Rivendell
 
 See [ADR-012](.claude/cos/adrs/ADR-012-websocket-transport-v4.md) (Accepted)

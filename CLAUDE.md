@@ -2,7 +2,7 @@
 
 ## What This Project Is
 
-A native `PVE::Storage::Custom` plugin for Proxmox VE (PVE) that manages TrueNAS ZFS volumes over iSCSI via the TrueNAS REST API. Each VM gets its own dedicated iSCSI target; QEMU drives the connection directly via `iscsi://` paths — no `iscsiadm`, no SSH keys, no patches to PVE core files.
+A native `PVE::Storage::Custom` plugin for Proxmox VE (PVE) that manages TrueNAS ZFS volumes over iSCSI via the TrueNAS API: REST v2.0 for CORE and SCALE < 25.04, WebSocket JSON-RPC 2.0 for SCALE 25.04+ (chosen per host). Each VM gets its own dedicated iSCSI target; QEMU drives the connection directly via `iscsi://` paths — no `iscsiadm`, no SSH keys, no patches to PVE core files.
 
 The plugin installs as a Debian package and works by:
 1. Copying `TrueNAS.pm` to `/usr/share/perl5/PVE/Storage/Custom/` (auto-discovered by PVE)
@@ -12,14 +12,22 @@ The plugin installs as a Debian package and works by:
 
 ```
 freenas-proxmox/
-├── perl5/PVE/Storage/Custom/TrueNAS.pm   # MAIN plugin — PVE::Storage::Custom subclass
+├── perl5/PVE/Storage/Custom/TrueNAS.pm           # MAIN plugin — PVE::Storage::Custom subclass
+├── perl5/PVE/Storage/Custom/TrueNASMultipath.pm  # 'truenas-multipath' type (separate package)
 ├── ui/truenas-storage.js                  # Proxmox UI panel (storageSchema + input panel)
+├── ui/truenas-multipath.js                # Multipath UI panel
+├── ui/truenas-storage-help.html           # Help page opened by the panel's Help button
+├── t/                                     # Perl unit tests (prove -l t), stubs in t/lib
+├── tests/                                 # UI script and packaging script tests
+├── docs/                                  # User and developer docs
 ├── packaging/
-│   └── DEBIAN/
-│       ├── control.j2    # Package metadata template (VERSION substituted at build time)
-│       ├── postinst       # Install: copies .pm + .js, injects <script> tag, restarts PVE
-│       ├── triggers       # dpkg file trigger on index.html.tpl (ADR-017)
-│       └── postrm         # Remove/purge: removes files, strips <script> tag, restarts PVE
+│   ├── DEBIAN/              # truenas-proxmox
+│   │   ├── control.j2    # Package metadata template (VERSION substituted at build time)
+│   │   ├── postinst       # Install: copies .pm + .js, injects <script> tag, restarts PVE
+│   │   ├── triggers       # dpkg file trigger on index.html.tpl (ADR-017)
+│   │   └── postrm         # Remove/purge: removes files, strips <script> tag, restarts PVE
+│   ├── DEBIAN-multipath/    # truenas-proxmox-multipath (same layout)
+│   └── DEBIAN-transitional/ # freenas-proxmox, empty package that pulls in truenas-proxmox
 └── .github/workflows/
     ├── build.yml          # Active CI: lint → build .deb → security scan → publish
     └── action.yml         # Deprecated no-op (retained so old external links don't 404)
@@ -62,29 +70,31 @@ Basic auth (`freenas_user` / `freenas_password`) was removed in v3.0. Bearer tok
 
 ## TrueNAS API
 
-v3.0 uses the TrueNAS v2.0 REST API exclusively. Supported:
-- TrueNAS CORE 11.3+ (confirmed tested: CORE 13.0-U6)
-- TrueNAS SCALE (confirmed tested: SCALE 24.10 Electric Eel, SCALE 25.04, SCALE 25.10)
+v4.x picks the transport per host (`_transport`): REST v2.0 for TrueNAS CORE and SCALE < 25.04, WebSocket JSON-RPC 2.0 for SCALE 25.04+ (ADR-012, ADR-014). Supported:
+- TrueNAS CORE 13.0-U6+ (REST)
+- TrueNAS SCALE 24.10 (REST), 25.04 and 25.10 (WebSocket)
+
+SCALE 26.x removes the REST API, so a host that is detected wrongly stays on REST (#352).
 
 ## Known Issues / Active Work
 
-- **#243** — WebSocket API (SCALE 25.04+): open, deferred to v4.0.0 (Rivendell) — required before TrueNAS SCALE 26.x removes the REST API entirely
-- **#249** — Per-variant dispatch (`TrueNAS-Core.pm`/`TrueNAS-Scale.pm`): open, deferred — re-evaluate only if `TrueNAS.pm` passes 800 lines or a new CORE/SCALE divergence forces `if`/`else` branching
+- **#249** — Per-variant dispatch (`TrueNAS-Core.pm`/`TrueNAS-Scale.pm`): open. Its trigger, `TrueNAS.pm` passing 800 lines, has been met (about 1,900 lines), so it needs a decision
+- **#349–#352** — risks found in the v4.4.0 review: rename rollback after a lost reply, `deactivate_storage` clearing the whole host, the `vm_targets` cache, and transport detection staying on REST
 - **#260** — TPM state disks (`tpmstate0`) incompatible with `iscsi://` paths: permanent known limitation (not a bug) — store TPM state on `local-lvm` or NFS
 
-Resolved since last update: #228 (v2.x→v3.0 migration via Move Disk), #234 (snapshot interface, shipped v3.1.0), #250 (`alloc_image` partial-failure rollback), #256 (multipath support, shipped v3.2.0 as the separate `truenas-proxmox-multipath` package).
+Resolved since last update: #243 (WebSocket transport, shipped v4.0.0), #341 (API key in a root-only file, shipped v4.4.0), #228 (v2.x→v3.0 migration via Move Disk), #234 (snapshot interface, shipped v3.1.0), #250 (`alloc_image` partial-failure rollback), #256 (multipath support, shipped v3.2.0 as the separate `truenas-proxmox-multipath` package).
 
 ## Key Perl Module
 
 - `PVE::Storage::Custom::TrueNAS` (`perl5/PVE/Storage/Custom/TrueNAS.pm`) — the entire plugin
-- Entry points: `alloc_image`, `free_image`, `volume_size_info`, `path`, `activate_volume`, `deactivate_volume`
-- API helpers: `_api_call`, `_ensure_target`, `_running_vms_on_storage`
+- Entry points: `alloc_image`, `free_image`, `rename_volume`, `volume_size_info`, `volume_resize`, `path`, `status`, `activate_storage`, `activate_volume`, the `volume_snapshot*` family, and the `on_*_hook` key-file hooks
+- API helpers: `_api` (dispatches to `_api_rest` or `_api_ws`), `_transport`, `_resolve_token`, `_resolve_vm_target`, `_find_extent`
 
 ## Packaging / Deployment Notes
 
-- Package name: `freenas-proxmox`
-- Apt repos: Cloudsmith (`ksatechnologies/truenas-proxmox` stable, `ksatechnologies/truenas-proxmox-testing` beta)
-- Install: `apt install freenas-proxmox` after adding the Cloudsmith repo
+- Package names: `truenas-proxmox`, `truenas-proxmox-multipath`, and the empty transitional `freenas-proxmox`
+- Apt repo: GitHub Pages, https://thegrandwazoo.github.io/freenas-proxmox, dist tracks `v4` and `v3` (ADR-010). CI also pushes to Cloudsmith
+- Install: `apt install truenas-proxmox` after adding the repo (README → Installation)
 - One dpkg file trigger per package, on `index.html.tpl`: `postinst triggered` re-adds the `<script>` tag after a `pve-manager` upgrade and does nothing else (ADR-017). Everything else is handled by `postinst` / `postrm`
 - PVE auto-discovers the plugin via `/usr/share/perl5/PVE/Storage/Custom/` on daemon restart
 

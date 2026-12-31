@@ -40,7 +40,13 @@ checklist, not infrastructure.
    and `packaging/DEBIAN-multipath/changelog.Debian`. These are what
    `apt changelog` shows. They fell behind during v4.0.0/4.0.1, still topped
    at 3.2.4/3.2.2, and were caught up at v4.0.2. Check with
-   `dpkg-parsechangelog -l <file> -S Version`.
+   `dpkg-parsechangelog -l <file> -S Version`. Also prepend an entry to
+   `packaging/DEBIAN-transitional/changelog.Debian`, which ships in the
+   `freenas-proxmox` package of every release.
+
+2b. **Backports** (a tag from `release/N.x`): after release, add a short entry
+   to `main`'s CHANGELOG under the backport's version, pointing at the
+   release branch, so `main` lists every release.
 
 3. **ROADMAP.md**: move the entry from "Upcoming" to "Released", following the
    exact pattern already established for v3.0.0/v3.1.0/v3.2.0/v4.0.0 — Released

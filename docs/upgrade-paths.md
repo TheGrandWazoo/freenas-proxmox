@@ -26,7 +26,9 @@ cat /etc/apt/sources.list.d/truenas-proxmox*.list /etc/apt/sources.list.d/freena
 
 ---
 
-## Cloudsmith → GitHub Pages {#cloudsmith-to-github-pages}
+<a id="cloudsmith-to-github-pages"></a>
+
+## Cloudsmith → GitHub Pages
 
 > Cloudsmith is being phased out. GitHub Pages is the permanent home for this project's packages. Your installed package is not affected — this only changes where future updates come from.
 
@@ -68,7 +70,9 @@ High-level steps:
 
 ---
 
-## v3.x → v4.x {#v3-to-v4}
+<a id="v3-to-v4"></a>
+
+## v3.x → v4.x
 
 v4.0 adds a WebSocket JSON-RPC 2.0 transport for TrueNAS SCALE 25.04 and later. SCALE 25.04 deprecated the REST API, and SCALE 26.x is planned to remove it. The plugin detects the transport **per TrueNAS host** each time the daemons start:
 
@@ -162,7 +166,9 @@ Then create a small test disk and remove it on each storage. The Proxmox UI work
 
 ---
 
-## v2.x → v4.x {#v2-to-v4}
+<a id="v2-to-v4"></a>
+
+## v2.x → v4.x
 
 There is no direct path from v2 to v4. v2 uses the stock Proxmox `zfs:` storage type with patched core files. v3 and v4 use a different storage type and auth model, and VM disks have to be moved onto it. In order:
 
