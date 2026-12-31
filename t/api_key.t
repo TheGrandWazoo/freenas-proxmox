@@ -148,6 +148,16 @@ for my $class ($TN, $MP) {
             file_is('s1', "manual-key\n", 'a file it did not write is kept');
         }
 
+        # #347: a different (mistyped) key replaces the file, then the add fails
+        @warnings = ();
+        put_file('s1', "manual-key\n");
+        add($class, 's1', 'typo-key', 1);
+        file_is('s1', "manual-key\n", 'a replaced file is put back when the add fails');
+        like($warnings[-1], qr/restored the previous API key/, '... with a warning');
+
+        add($class, 's1', 'new-key');
+        file_is('s1', "new-key\n", 'a successful add still replaces it');
+
         add($class, 's1', undef);
         remove($class, 's1');
         file_is('s1', undef, 'a later real removal in the same process removes the file');
@@ -341,6 +351,49 @@ subtest 'reading the key' => sub {
     put_file('empty', "\n");
     ok(!eval { $resolve->('empty', $scfg); 1 }, 'an empty file is an error');
     like($@, qr/is empty/, '... with a reason');
+};
+
+subtest 'activation tests the key (#347)' => sub {
+    reset_all();
+    my $activate = sub { my ($id, $h) = @_; return eval { $TN->activate_storage($id, host($h), {}); 1 }; };
+    my @calls;
+    no warnings 'redefine';    ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+    local *PVE::Storage::Custom::TrueNAS::_api = sub {
+        my ($scfg, $method, $path) = @_;
+        my $token = PVE::Storage::Custom::TrueNAS::_host_state($scfg->{truenas_host})->{api_token};
+        push @calls, "$method $path";
+        die "TrueNAS API GET /iscsi/global: 401 Unauthorized\n" if $token ne 'good';
+        return { basename => 'iqn.test' };
+    };
+
+    put_file('a1', 'good');
+    ok($activate->('a1', 'h5'), 'right key: activated');
+    ok($activate->('a1', 'h5'), '... again');
+    is(scalar @calls, 1, '... with one API call per key and process');
+
+    put_file('a2', 'wrong');
+    ok(!$activate->('a2', 'h5'), 'wrong key on the same host: refused, though the host is cached');
+    like($@, qr/401/, '... with the API error');
+    ok(!$activate->('a2', 'h5'), '... every time');
+    is(scalar @calls, 3, '... each time with an API call');
+
+    put_file('a1', 'wrong');
+    ok(!$activate->('a1', 'h5'), 'a changed wrong key is refused too');
+};
+
+subtest 'key file contents (#347)' => sub {
+    reset_all();
+    for my $c (["\r\n", "CRLF"], ["  ", 'leading spaces']) {
+        put_file('f1', "$c->[0]good-key$c->[0]");
+        $resolve->('f1', host('h6'));
+        is(PVE::Storage::Custom::TrueNAS::_host_state('h6')->{api_token}, 'good-key', "$c->[1] trimmed");
+    }
+    for my $bad ("good key", "good\nkey", "k\x{e9}y") {
+        put_file('f1', $bad);
+        ok(!eval { $resolve->('f1', host('h6')); 1 }, 'malformed file refused');
+        like($@, qr/must hold only the key/, '... with a reason');
+        unlike($@, qr/good|k\x{e9}y/, '... without the key in the message');
+    }
 };
 
 unlike(join("\n", @warnings, map { $_->[1] } @{ $api->log }), qr/(?:cfg|new|file|manual)-key/,
