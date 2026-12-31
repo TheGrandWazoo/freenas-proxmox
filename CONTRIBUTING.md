@@ -32,8 +32,8 @@ Before filing:
 - Proxmox VE version (`proxmox-ve` package version)
 - TrueNAS version and type (CORE / SCALE)
 - Plugin version (`dpkg -l truenas-proxmox`)
-- Relevant log lines from syslog (`grep -i freenas /var/log/syslog`)
-- The storage configuration (redact passwords/tokens)
+- Relevant log lines (`journalctl -u pvedaemon -u pvestatd | grep TrueNASPlugin`)
+- The storage configuration (`/etc/pve/storage.cfg` section; remove any `truenas_api_key` line)
 
 ---
 
@@ -49,7 +49,7 @@ Feature requests are evaluated against the project roadmap. Large changes should
 
 ### What You Need
 
-- A Proxmox VE node (physical or VM) — version 8.x recommended
+- A Proxmox VE 9 node (physical or VM)
 - A TrueNAS instance (CORE or SCALE) accessible from the Proxmox node
 - Basic Perl knowledge
 - `dpkg-deb` for building packages locally
@@ -57,44 +57,41 @@ Feature requests are evaluated against the project roadmap. Large changes should
 ### Local Build
 
 ```bash
-git clone https://github.com/TheGrandWazoo/truenas-proxmox.git
-cd truenas-proxmox
+git clone https://github.com/TheGrandWazoo/freenas-proxmox.git
+cd freenas-proxmox
 
-# Build the package (once packaging/ directory exists in v3.x)
-dpkg-deb -Zgzip --build packaging truenas-proxmox_dev_all.deb
+# Unit tests (no Proxmox or TrueNAS needed)
+prove -l t
 
-# Install locally for testing
-dpkg -i truenas-proxmox_dev_all.deb
+# Lint, as CI does
+perlcritic --profile .perlcriticrc perl5/PVE/Storage/Custom/*.pm
 ```
 
-### Testing Changes to FreeNAS.pm
+CI (`.github/workflows/build.yml`) builds the `.deb` packages for every push
+and pull request and attaches them to the workflow run.
 
-You can copy the Perl module directly to the Proxmox node for quick iteration without rebuilding the package:
+### Testing on a Proxmox node
+
+For quick iteration, copy the module to the node and restart the PVE services:
 
 ```bash
-scp perl5/PVE/Storage/LunCmd/FreeNAS.pm \
-    root@your-proxmox-node:/usr/share/perl5/PVE/Storage/LunCmd/FreeNAS.pm
-
-# Restart PVE services on the node
-ssh root@your-proxmox-node "pvedaemon restart && pveproxy restart"
+scp perl5/PVE/Storage/Custom/TrueNAS.pm \
+    root@your-proxmox-node:/usr/share/perl5/PVE/Storage/Custom/TrueNAS.pm
+ssh root@your-proxmox-node "systemctl restart pvedaemon pveproxy pvestatd"
 ```
 
-### Checking Perl Syntax
-
-```bash
-perl -c perl5/PVE/Storage/LunCmd/FreeNAS.pm
-perl -c perl5/PVE/Storage/Custom/TrueNASPlugin.pm
-```
+Reinstall the released package afterwards (`apt install --reinstall truenas-proxmox`).
 
 ---
 
 ## Submitting Changes
 
 1. Fork the repository
-2. Create a branch from `master`: `git checkout -b feature/your-description`
-3. Make your changes — see [Coding Standards](#coding-standards)
+2. Create a branch from `main`: `git checkout -b feature/your-description`
+3. Make your changes, with unit tests in `t/` — see [Coding Standards](#coding-standards)
 4. Test on a real Proxmox + TrueNAS setup if possible
-5. Open a pull request against `master`
+5. Add a CHANGELOG entry under `[Unreleased]`
+6. Open a pull request against `main`
 
 Pull requests should:
 - Have a clear description of what changed and why
@@ -108,11 +105,11 @@ Pull requests should:
 ### Perl
 
 - `use strict` and `use warnings` in all modules
-- Use `syslog("info", ...)` for normal operation logging, `syslog("err", ...)` for errors
-- Include the caller context in log lines: `(caller(0))[3] . " : message"`
-- All external API calls wrapped in error handling with cleanup on failure
-- No `eval $variable` patterns — use explicit substitution maps
-- Prefer `LWP::UserAgent` over `REST::Client` for new code
+- Log through `_log($level, $msg)`, which prefixes `TrueNASPlugin:`
+- Every TrueNAS call goes through `_api()`, which works on both transports
+- Multi-step operations roll back the steps already done when a later one fails (ADR-004)
+- Never log or `die` with an API key in the message
+- perlcritic-clean (`.perlcriticrc`)
 
 ### Shell (postinst/postrm)
 
@@ -121,21 +118,18 @@ Pull requests should:
 - Use shellcheck-clean scripts (`shellcheck packaging/DEBIAN/postinst`)
 - Idempotent operations — scripts must be safe to run multiple times
 
-### Patches
-
-- Patches live in `stable-N/` directories where N is the Proxmox VE major version
-- Always include both `.orig` and `.patch` for reference
-- Test with `patch --dry-run` before committing
-- Use `--ignore-whitespace` in patch commands
-
 ---
 
 ## Branch Strategy
 
+See [ADR-013](.claude/cos/adrs/ADR-013-branching-strategy.md).
+
 | Branch | Purpose | Builds to |
 |--------|---------|-----------|
-| `master` | Main development branch | Beta/testing apt channel |
-| `feature/*` | Feature branches | Alpha apt channel |
-| `stable` / tagged releases | Release-ready code | Stable apt channel |
+| `main` | Current stable major (v4) | Testing channel |
+| `next` | Next major in progress | Snapshots channel |
+| `release/N.x` | Older majors, important fixes only | Snapshots channel |
+| `feature/*`, `fix/*` | Work branches | Not published |
+| `vX.Y.Z` tags | Releases | Stable channel |
 
 Tag releases as `vMAJOR.MINOR.PATCH` (e.g., `v3.0.0`).

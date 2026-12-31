@@ -1,4 +1,4 @@
-# truenas-proxmox v3.x — Architecture & Developer Guide
+# truenas-proxmox v4.x — Architecture & Developer Guide
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Proxmox VE organizes storage backends through a plugin registry. Every storage t
 Proxmox VE (pvedaemon)
   └─ PVE::Storage                         # core storage dispatch
        └─ PVE::Storage::Custom::TrueNAS   # this plugin
-            └─ TrueNAS REST API v2.0      # all state lives here
+            └─ TrueNAS API (REST v2.0 or WebSocket, §4–§5)  # all state lives here
                  ├─ /pool/dataset         # zvol create/delete/resize
                  └─ /iscsi/*              # extent, target, targetextent CRUD
 ```
@@ -48,7 +48,6 @@ The plugin does NOT manage the iSCSI initiator side. QEMU's built-in libiscsi op
 ### What the Plugin Does Not Do
 
 - **Pool name auto-discovery**: The user types the TrueNAS pool name directly in the Add Storage dialog. The plugin does not enumerate available pools. Pool capacity is returned via the TrueNAS API (`GET /pool/dataset`), not SSH.
-- **Snapshots on PVE 8.x**: The `volume_snapshot` family of methods is defined but will return an unsupported error on PVE 8. PVE 9.0's Snapshot-as-Volume-Chains feature is the target integration point (v3.1.0, ADR-008).
 - **TPM state disks**: swtpm (the virtual TPM backend) cannot use `iscsi://` URIs; it requires a local filesystem path. TPM disks must be placed on a different storage type.
 
 ### Installed File Locations
@@ -828,6 +827,11 @@ Major design decisions live in `.claude/cos/adrs/`. Check before making changes 
 | ADR-011 | Optional feature packages (e.g. multipath) distributed via apt components, not separate repos |
 | ADR-012 | WebSocket JSON-RPC 2.0 transport for v4.0.0 — see §5 above |
 | ADR-013 | Role-based branch naming (`main`/`next`, `release/N.x` reserved for archived majors) — see [Branch and PR Workflow](#branch-and-pr-workflow) above |
+| ADR-014 | WebSocket transport rewritten on `Protocol::WebSocket` + `IO::Socket::SSL` (no AnyEvent) |
+| ADR-015 | Reserved for detaching from the fork network (#322) |
+| ADR-016 | `status()` reports the storage's own dataset, not the pool root |
+| ADR-017 | dpkg file trigger restores the web UI script tag after a `pve-manager` upgrade |
+| ADR-018 | API key kept in `/etc/pve/priv/truenas-<storeid>.key`, not `storage.cfg` |
 
 ---
 

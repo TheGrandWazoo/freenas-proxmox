@@ -1,8 +1,8 @@
-# Getting Started with freenas-proxmox v3.0
+# Getting Started with truenas-proxmox v4
 
 ## 1. What This Plugin Does
 
-Proxmox VE is a hypervisor — it runs your virtual machines. Those VMs need somewhere to store their disk images. If you have a TrueNAS storage server on your network, you might want to store those disks on TrueNAS so they live on dedicated, reliable, ZFS-managed storage instead of inside the Proxmox host itself. This plugin makes that possible. It registers a new storage type called **TrueNAS (ZFS/iSCSI)** inside Proxmox. When you add a VM disk to that storage, Proxmox talks to your TrueNAS server through its REST API, creates a ZFS volume on TrueNAS, exposes it as an iSCSI block device, and gives your VM a direct high-speed path to it — all automatically. You do not need to touch the TrueNAS UI every time you create or delete a VM disk.
+Proxmox VE is a hypervisor — it runs your virtual machines. Those VMs need somewhere to store their disk images. If you have a TrueNAS storage server on your network, you might want to store those disks on TrueNAS so they live on dedicated, reliable, ZFS-managed storage instead of inside the Proxmox host itself. This plugin makes that possible. It registers a new storage type called **TrueNAS (ZFS/iSCSI)** inside Proxmox. When you add a VM disk to that storage, Proxmox talks to your TrueNAS server through its API, creates a ZFS volume on TrueNAS, exposes it as an iSCSI block device, and gives your VM a direct high-speed path to it — all automatically. You do not need to touch the TrueNAS UI every time you create or delete a VM disk.
 
 ---
 
@@ -12,13 +12,13 @@ Complete all of these before installing the plugin.
 
 ### 2.1 Proxmox VE Version
 
-Your Proxmox VE node (or cluster) must be running **PVE 8.x or PVE 9.x**. Check with:
+Your Proxmox VE node (or cluster) must be running **PVE 9.x** for plugin v4. On PVE 8 only plugin 3.0.0 loads (see Step 2 below). Check with:
 
 ```bash
 pveversion
 ```
 
-If the output shows `pve-manager/7.x`, stay on plugin v2.x — v3.0 does not support PVE 7.
+If the output shows `pve-manager/7.x`, stay on plugin v2.x — v3 and v4 do not support PVE 7.
 
 ### 2.2 TrueNAS Version
 

@@ -100,7 +100,7 @@ If your TrueNAS has multiple network interfaces or portal IPs, `truenas_portal_i
 Options for resilience:
 - Use a floating/virtual IP at the network layer (bond, VRRP/CARP)
 - Ensure the portal IP is on a highly available network segment
-- **Install `truenas-proxmox-multipath`** (shipped in v3.2.0) — a separate storage type, `truenas-multipath`, that uses kernel `iscsiadm` + `dm-multipath` across two or more portals instead of a single `iscsi://` connection. See [README → Multipath](../README.md#multipath-optional) and [architecture.md §9](architecture.md#9-multipath-storage-type-truenas-multipath) for setup and how it works.
+- **Install `truenas-proxmox-multipath`** (shipped in v3.2.0) — a separate storage type, `truenas-multipath`, that uses kernel `iscsiadm` + `dm-multipath` across two or more portals instead of a single `iscsi://` connection. See [README → Multipath](../README.md#multipath-optional) and [architecture.md §9](architecture.md#10-multipath-storage-type-truenas-multipath) for setup and how it works.
 
 ---
 

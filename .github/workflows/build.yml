@@ -614,23 +614,24 @@ jobs:
           body: |
             ## truenas-proxmox v${{ needs.build.outputs.version }}
 
-            > **Edit before publishing** — fill in tested versions before publishing.
+            > **Draft.** Before publishing, describe the changes and fill in the
+            > versions this release was tested on (RUNBOOK-002 step 6).
 
             ### Compatibility
 
             | Proxmox VE | Status |
             |:-----------|:-------|
-            | **PVE 9+** | ✅ Supported |
-            | **PVE 8.x** | ✅ Supported (EOL 2026-08-31 — plan upgrade to PVE 9) |
+            | **PVE 9.x** | ✅ Supported (this release tested on: FILL IN) |
+            | **PVE 8.x** | ❌ Not supported by v4. Use `truenas-proxmox=3.0.0-1` from the `v3` track, pinned with `apt-mark hold` (v3.1+ also requires PVE 9) |
             | **PVE 7 or older** | ❌ Not supported — use v2.x |
 
-            ### Tested Proxmox VE Versions
-            - Proxmox VE 8.4.x (tested: )
-            - Proxmox VE 9.x (tested: )
+            ### Tested TrueNAS versions
 
-            ### Tested TrueNAS Versions
-            - TrueNAS CORE 13.x (tested: )
-            - TrueNAS SCALE 24.10.x (tested: )
+            | TrueNAS | Transport | Result |
+            |:--|:--|:--|
+            | SCALE 25.10.x | WebSocket JSON-RPC 2.0 | FILL IN |
+            | SCALE 25.04.x | WebSocket JSON-RPC 2.0 | FILL IN |
+            | CORE 13.0-U6+ | REST | FILL IN |
 
             ### Installation
             See [README → Installation](https://github.com/TheGrandWazoo/truenas-proxmox#installation).

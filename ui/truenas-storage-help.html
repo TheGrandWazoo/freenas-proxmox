@@ -83,12 +83,13 @@
 <body>
 
 <h1>TrueNAS (ZFS/iSCSI) Storage</h1>
-<p>Manages TrueNAS ZFS volumes over iSCSI via the TrueNAS REST API.
+<p>Manages TrueNAS ZFS volumes over iSCSI via the TrueNAS API (REST for TrueNAS CORE and SCALE 24.10,
+WebSocket for SCALE 25.04 and later, chosen automatically).
 Each VM gets its own dedicated iSCSI target — no SSH keys or pre-created targets required.</p>
 
 <h2>Prerequisites</h2>
 <ul>
-  <li>Proxmox VE 8.x or 9.x</li>
+  <li>Proxmox VE 9.x</li>
   <li>TrueNAS CORE 13.0-U6+ or TrueNAS SCALE 24.10 (Electric Eel)+</li>
   <li>iSCSI service enabled on TrueNAS with at least one portal and one initiator group configured</li>
   <li>TCP 443 (HTTPS API) and TCP 3260 (iSCSI) reachable from every Proxmox node to TrueNAS</li>
@@ -123,9 +124,9 @@ Each VM gets its own dedicated iSCSI target — no SSH keys or pre-created targe
         unless <code>Portal IP</code> is set separately. Cannot be changed after creation.</td>
   </tr>
   <tr>
-    <td><code>API Key</code></td><td>No*</td>
+    <td><code>API Key</code></td><td>Yes, or a key file</td>
     <td>Bearer token generated in TrueNAS. Click the eye icon to show/hide while pasting.
-        Leave blank if you are using a keyfile (see below).</td>
+        Leave blank if the key file already exists (see below).</td>
   </tr>
   <tr>
     <td><code>Pool / Dataset Path</code></td><td>Yes</td>

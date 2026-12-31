@@ -25,7 +25,7 @@ ADRs document significant decisions made about this project. They follow an RFC-
 |-----|-------|--------|
 | [ADR-001](ADR-001-consolidate-build-into-main-repo.md) | Consolidate Build Pipeline into Main Repo | Accepted |
 | [ADR-002](ADR-002-ui-strategy.md) | UI Integration Strategy | Accepted |
-| [ADR-003](ADR-003-apt-repo-hosting.md) | APT Repository Hosting | Accepted |
+| [ADR-003](ADR-003-apt-repo-hosting.md) | APT Repository Hosting | Superseded by ADR-010 |
 | [ADR-004](ADR-004-cleanup-on-failure.md) | Transactional Cleanup on API Operation Failure | Accepted |
 | [ADR-005](ADR-005-bearer-token-authentication.md) | Bearer Token Authentication as Primary Auth Method | Accepted |
 | [ADR-006](ADR-006-versioning-strategy.md) | Package Versioning Strategy | Superseded by ADR-013 (branch-mapping section only) |
