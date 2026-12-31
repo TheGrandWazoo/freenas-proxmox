@@ -64,6 +64,9 @@ our $VERSION = '4.4.0';
 # Per-host runtime state cache
 my $state = {};
 
+# The state of $host, created if needed.
+sub _host_state { my ($host) = @_; return $state->{$host} //= {}; }
+
 # Where the per-storage API key files live (ADR-018). Only the tests change it.
 our $KEY_DIR = '/etc/pve/priv';
 
@@ -248,7 +251,7 @@ sub _read_key_file {
     };
     my $token = do { local $/; <$fh> } // '';
     close $fh;
-    $token =~ s/\s+\z//;
+    $token =~ s/\A\s+|\s+\z//g;    # also a CRLF line end (#347)
     return $token;
 }
 
@@ -265,6 +268,10 @@ sub _resolve_token {
 
     my $token = _read_key_file($storeid);
     die "TrueNAS token file '$keyfile' is empty\n" if defined $token && !length $token;
+    # Anything else would break the Authorization header (#347).
+    die "TrueNAS token file '$keyfile' must hold only the key, without spaces, "
+      . "line breaks or non-ASCII characters\n"
+        if defined $token && $token =~ /[^\x21-\x7e]/;
     $token //= $stored;
     die "TrueNAS API token not configured for storage '$storeid'. "
       . "Set it with: pvesm set $storeid --truenas_api_key <key>\n"
@@ -272,7 +279,7 @@ sub _resolve_token {
 
     _notice_stored_key($storeid) if length $stored;
 
-    my $host_state = $state->{ $scfg->{truenas_host} } //= {};
+    my $host_state = _host_state($scfg->{truenas_host});
     if (($host_state->{api_token} // '') ne $token) {
         # Version detection may have failed because of the previous key.
         delete $host_state->{transport} unless length($host_state->{version} // '');
@@ -346,11 +353,12 @@ sub _update_key_file {
 # ── Configuration hooks (ADR-018) ─────────────────────────────────────────────
 # PVE calls these with the storage configuration locked.
 
-# Weak references to the configurations of storages added with a key file that
-# was already there. If the first activation fails, PVE passes that same
-# reference to on_delete_hook, which must then leave the file alone. A later
-# removal passes a newly read configuration.
-my %added_with_existing_file;
+# For each storage being added: a weak reference to its configuration, and what
+# its key file held before the add ('' if there was none). If the first
+# activation fails, PVE passes that same reference to on_delete_hook, which
+# then puts the old file back instead of deleting a file the user created
+# (#347). A later removal passes a newly read configuration.
+my %pending_add;
 
 sub on_add_hook {
     my ($class, $storeid, $scfg, %sensitive) = @_;
@@ -361,11 +369,10 @@ sub on_add_hook {
     die "an API key is required: set truenas_api_key or create $keyfile\n"
         unless length $new || length $existing;
 
-    delete $added_with_existing_file{$storeid};
-    if (!length $new || $new eq $existing) {
-        weaken($added_with_existing_file{$storeid} = $scfg);
-        return;
-    }
+    $pending_add{$storeid} = { old => $existing };
+    weaken($pending_add{$storeid}{scfg} = $scfg);
+    return if !length $new || $new eq $existing;
+
     warn "replacing the API key in the existing file $keyfile\n" if length $existing;
     _write_key_file($storeid, $new);
     return;
@@ -397,10 +404,19 @@ sub on_update_hook {
 
 sub on_delete_hook {
     my ($class, $storeid, $scfg) = @_;
-    my $added = delete $added_with_existing_file{$storeid};
-    return if $added && ref $scfg && refaddr($added) == refaddr($scfg);
-
     my $keyfile = _key_file($storeid);
+    my $added   = delete $pending_add{$storeid};
+    # A failed add that found a key file: put back what was there (#347).
+    # Without a file before the add, remove the one it wrote, as below.
+    if ($added && $added->{scfg} && ref $scfg && refaddr($added->{scfg}) == refaddr($scfg)
+        && length $added->{old}) {
+        if ((_read_key_file($storeid) // '') ne $added->{old}) {
+            _write_key_file($storeid, $added->{old});
+            warn "restored the previous API key in $keyfile\n";
+        }
+        return;
+    }
+
     unlink($keyfile) or $!{ENOENT}
         or warn "could not remove the API key file $keyfile: $!\n";
     return;
@@ -1729,8 +1745,15 @@ sub qemu_blockdev_options {
 sub activate_storage {
     my ($class, $storeid, $scfg, $cache) = @_;
     _resolve_token($storeid, $scfg);
-    # Verify API reachability and warm up the global config cache
-    _api_global($scfg);
+    # Check the key with one uncached call. The global config is cached per
+    # host, so it alone would let a wrong key through, and PVE would not undo
+    # a failed add (#347). After that, once per key and process is enough:
+    # pvestatd calls this every ~10 s.
+    my $host_state = _host_state($scfg->{truenas_host});
+    unless ($host_state->{key_ok}{ $host_state->{api_token} }) {
+        $host_state->{global} = _api($scfg, 'GET', '/iscsi/global') // {};
+        $host_state->{key_ok}{ $host_state->{api_token} } = 1;
+    }
     # pvestatd activates every storage on every ~10 s cycle: log only the
     # first activation per process, and again after deactivate_storage (#312).
     _log('info', "activate_storage: $storeid online")
