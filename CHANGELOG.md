@@ -8,7 +8,7 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased]
+## [4.4.1] — 2026-12-31
 
 Fixes for v4.4.0's key handling. Upgrade before you add a storage whose key
 file already exists. Milestone: *v4.4.1 — API key fixes*.
@@ -25,6 +25,20 @@ file already exists. Milestone: *v4.4.1 — API key fixes*.
   later. Activation now checks the key once per key and process.
 - A key file with a Windows line ending or leading spaces now works. A file
   that holds anything besides the key gives a clear error.
+
+### Docs
+- Links into the upgrade guide now work on github.com, not only on the
+  GitHub Pages site. The docs no longer say that v4 runs on PVE 8, and
+  `SECURITY.md` lists the supported versions again (#348).
+
+### Verified
+- 251 unit tests. The new ones fail on the 4.4.0 code and pass with the fix.
+- On pve01 (PVE 9.3.1, SCALE 25.04 over WebSocket), a script called PVE's own
+  storage API twice in one process, as `pvedaemon` does. On 4.4.0 it showed
+  both bugs: the key file was deleted, and a wrong key was accepted. With the
+  fix, every wrong key was refused and the key file was kept.
+- Not tested live: CORE 13 over REST and a multipath storage. The unit tests
+  cover both.
 
 ---
 

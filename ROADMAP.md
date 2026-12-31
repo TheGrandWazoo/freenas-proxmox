@@ -483,6 +483,30 @@ A key entered in the web UI or with `pvesm` was saved in `storage.cfg`, which ot
 
 ---
 
+## Released — v4.4.1 (API key fixes)
+
+**Released:** 2026-12-31  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.4.1
+
+A review of the week's releases found two bugs in v4.4.0's key handling: a failed add could delete an existing key file, and activation did not test the key, so the web UI could accept a wrong one. **Decision (2026-12-31):** fix both in a patch release, with an amendment to ADR-018 rule 3. The same review led to a docs and release-template refresh, and four lower-priority issues (#349–#352).
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.3.1 (`libpve-storage-perl` 9.1.26) |
+| TrueNAS SCALE | 25.04.2.6 |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#347](https://github.com/TheGrandWazoo/freenas-proxmox/issues/347) | A failed add keeps an existing key file; activation tests the key; key file contents checked | f474b21 |
+| [#348](https://github.com/TheGrandWazoo/freenas-proxmox/issues/348) | Docs, release template and runbook brought up to date with v4 | 79a17d3 |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.

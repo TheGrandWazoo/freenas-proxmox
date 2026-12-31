@@ -1,3 +1,14 @@
+truenas-proxmox (4.4.1-1) trixie; urgency=medium
+
+  * Adding a storage with a wrong key no longer deletes an existing
+    /etc/pve/priv/truenas-<storeid>.key; the old key is put back (#347)
+  * Activation tests the key, so the web UI no longer accepts a wrong one
+  * Key files with a CRLF or leading spaces work; anything else besides the
+    key gives a clear error
+  * Docs: upgrade guide links fixed, PVE 8 claims removed (#348)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Thu, 31 Dec 2026 12:00:00 +0000
+
 truenas-proxmox (4.4.0-1) trixie; urgency=medium
 
   * Keep the API key in /etc/pve/priv/truenas-<storeid>.key, which only root
