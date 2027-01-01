@@ -281,6 +281,13 @@ bug caught during implementation (ADR-012). SCALE uses calendar versioning
 (`TrueNAS-13.0-U6.1`). A parsed major of 24+ is unambiguously SCALE; within
 that, `>= 25.04` selects the WebSocket transport.
 
+If the call fails (TrueNAS unreachable or restarting, or a wrong key), REST is
+used for now and detection runs again after 60 s, with a warning in the log.
+A changed key detects again at once. Before v4.4.2 the failure was cached for
+the life of the process, so a long-running `pvestatd` or `pvedaemon` could
+stay on REST against SCALE 25.04+ (#352). Detection itself still needs REST,
+so it cannot work on a TrueNAS that has removed REST (SCALE 26).
+
 Every call site in the plugin (`alloc_image`, `free_image`, `path`, the
 snapshot family, etc.) is unchanged — they all still call `_api($scfg,
 $method, $path, $data)` exactly as in §4, regardless of which transport

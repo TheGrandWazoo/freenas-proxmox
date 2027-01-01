@@ -741,6 +741,14 @@ pvestatd[...]: TrueNAS API (WebSocket) pool.dataset.query: Method call error —
 
 **Fix:** enter the key, or create the file first. The file name must contain the exact storage ID.
 
+### `could not detect the TrueNAS version, using REST; trying again in 60 s`
+
+**Symptom:** the journal shows this warning for a TrueNAS host, usually right after the host or a PVE service restarted.
+
+**Cause:** the plugin asks TrueNAS for its version to choose between REST and WebSocket, and that request failed. TrueNAS may be unreachable or still starting, or the API key may be wrong. Until it works, the plugin uses REST.
+
+**What to do:** nothing, if it stops within a minute or two. If it keeps repeating, check that TrueNAS answers on port 443 from the node and that the storage's key is right: `pvesm status` shows the storage as inactive if not. Before v4.4.2 the plugin did not try again, so restart `pvestatd` and `pvedaemon` there.
+
 ### `Plugin "PVE::Storage::Custom::TrueNAS" is implementing an older storage API, an upgrade is recommended`
 
 **Symptom:** every `pvesm` and `qm` command, and the PVE daemons, print this line, plus the same for `TrueNASMultipath` if the multipath package is installed. Storages keep working.
