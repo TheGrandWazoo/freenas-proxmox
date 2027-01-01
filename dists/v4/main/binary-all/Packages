@@ -306,6 +306,28 @@ Description: Transitional package — replaced by truenas-proxmox
  .
  The freenas-proxmox package name will not exist in v4.0.
 
+Package: freenas-proxmox
+Version: 4.4.2-1
+Architecture: all
+Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
+Depends: truenas-proxmox (>= 3.0.0)
+Filename: pool/v4/freenas-proxmox_4.4.2-1_all.deb
+Size: 1762
+MD5sum: 84ee650257e4ecb508825890aba4099f
+SHA1: 50bb3c63d9f70112dafaafba2d3f01841aa93a10
+SHA256: 08e5aa9f3dedbf3a18161b9fedc900042f4c218f6abdd12397dbc0a6ec9a7321
+Section: perl
+Priority: optional
+Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
+Description: Transitional package — replaced by truenas-proxmox
+ This is an empty transitional package. The plugin has been renamed from
+ freenas-proxmox to truenas-proxmox. Installing this package pulls in the
+ real package automatically.
+ .
+ To fully complete migration: apt install truenas-proxmox && apt purge freenas-proxmox
+ .
+ The freenas-proxmox package name will not exist in v4.0.
+
 Package: truenas-proxmox
 Version: 4.0.0-1
 Architecture: all
@@ -630,6 +652,30 @@ Size: 35200
 MD5sum: efddd1967b576ea5e41b0b2e62489207
 SHA1: 53ed0facb470586fdc687cf7cde3d84c84b4fc70
 SHA256: 41181654e84e810da646e2c59376131f16e67ed2e61924fd6329745af6f29dc8
+Section: perl
+Priority: optional
+Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
+Description: TrueNAS Custom Storage Plugin for Proxmox VE
+ Native PVE::Storage::Custom plugin for managing TrueNAS ZFS volumes over iSCSI.
+ Discovered automatically by Proxmox VE — no patches to PVE system files required.
+ Supports TrueNAS CORE and SCALE via the TrueNAS REST API with Bearer Token auth.
+ No SSH keys required.
+ .
+ Licensed under the GNU Affero General Public License v3 (AGPL-3.0).
+ Copyright (c) 2020 KSA Technologies, LLC.
+
+Package: truenas-proxmox
+Version: 4.4.2-1
+Architecture: all
+Maintainer: KSA Technologies, LLC <theprofessor@ksatechnologies.com>
+Depends: librest-client-perl, open-iscsi, libprotocol-websocket-perl, libio-socket-ssl-perl
+Breaks: freenas-proxmox (<< 3.0.0)
+Replaces: freenas-proxmox
+Filename: pool/v4/truenas-proxmox_4.4.2-1_all.deb
+Size: 35472
+MD5sum: 511077e40571d7d89ab95250207d0be3
+SHA1: 9dd183c641be33d1ef51ba700d49c7772fec09cd
+SHA256: 915d5c0a2d25436c9c3b455abf8753bbae8fd1b8fad0ef3fceaaa13af3b608b1
 Section: perl
 Priority: optional
 Homepage: https://github.com/TheGrandWazoo/truenas-proxmox
