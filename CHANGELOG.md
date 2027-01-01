@@ -8,7 +8,9 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
-## [Unreleased]
+## [4.4.2] — 2027-01-01
+
+One fix to TrueNAS version detection. Milestone: *v4.4.2*.
 
 ### Fixed
 - **A service could stay on REST after TrueNAS was briefly unreachable**
@@ -18,6 +20,17 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
   restarted, even on SCALE 25.04+. That works today, but SCALE 26 removes
   REST. The plugin now tries again after 60 seconds, and logs a warning while
   it can't tell.
+
+### Known limitation
+- The version check itself uses REST, so it cannot yet work on a TrueNAS
+  without REST (SCALE 26). That comes with SCALE 26 support.
+
+### Verified
+- 255 unit tests. The new retry tests fail on the 4.4.1 code and pass with the fix.
+- On pve01 (PVE 9.3.1) with the dev build, all four storages stayed active,
+  and CORE 13.0-U6.8, SCALE 25.10.6 and SCALE 25.04.2.6 were detected as
+  before. Against a host that can't be reached, the plugin used REST, logged
+  the warning, made no new request within 60 seconds, and checked again after.
 
 ---
 

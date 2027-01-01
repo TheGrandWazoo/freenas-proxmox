@@ -1,3 +1,9 @@
+freenas-proxmox (4.4.2-1) trixie; urgency=low
+
+  * Version bump to match truenas-proxmox 4.4.2; no functional changes
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Fri, 01 Jan 2027 12:00:00 +0000
+
 freenas-proxmox (4.4.1-1) trixie; urgency=low
 
   * Version bump to match truenas-proxmox 4.4.1; no functional changes.
