@@ -8,6 +8,19 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **A service could stay on REST after TrueNAS was briefly unreachable**
+  (#352). The plugin detects the TrueNAS version once per service, to choose
+  between REST and WebSocket. If that failed, for example because TrueNAS was
+  restarting when `pvestatd` started, REST was used until the service
+  restarted, even on SCALE 25.04+. That works today, but SCALE 26 removes
+  REST. The plugin now tries again after 60 seconds, and logs a warning while
+  it can't tell.
+
+---
+
 ## [4.4.1] — 2026-12-31
 
 Fixes for v4.4.0's key handling. Upgrade before you add a storage whose key
