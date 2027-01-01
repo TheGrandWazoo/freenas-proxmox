@@ -1,3 +1,9 @@
+truenas-proxmox-multipath (4.4.2-1) trixie; urgency=medium
+
+  * Transport detection retry; see truenas-proxmox 4.4.2 (#352)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Fri, 01 Jan 2027 12:00:00 +0000
+
 truenas-proxmox-multipath (4.4.1-1) trixie; urgency=medium
 
   * API key fixes; see truenas-proxmox 4.4.1 (#347)

@@ -507,6 +507,30 @@ A review of the week's releases found two bugs in v4.4.0's key handling: a faile
 
 ---
 
+## Released — v4.4.2 (transport detection retry)
+
+**Released:** 2027-01-01  
+**Branch:** `main`  
+**GitHub Release:** https://github.com/TheGrandWazoo/freenas-proxmox/releases/tag/v4.4.2
+
+The v4.4.0 review found that a failed TrueNAS version check left a service on REST until it restarted (#352). **Decision (2027-01-01):** fix it in a patch release: keep using REST while the version is unknown, and check again every 60 seconds. Detection over WebSocket, for TrueNAS without REST (SCALE 26), is left for the SCALE 26 work.
+
+### Confirmed tested
+
+| Component | Versions |
+|-----------|---------|
+| Proxmox VE | 9.3.1 |
+| TrueNAS CORE | 13.0-U6.8 |
+| TrueNAS SCALE | 25.04.2.6, 25.10.6 |
+
+### What shipped
+
+| # | Title | Commit |
+|---|-------|--------|
+| [#352](https://github.com/TheGrandWazoo/freenas-proxmox/issues/352) | Retry TrueNAS version detection after a failure | d522a5e |
+
+---
+
 ## Process Rules
 
 - Every business decision (defer, hold, change scope) is recorded here **and** as a comment on the relevant GitHub issue — not only in conversation or AI memory.

@@ -74,15 +74,15 @@ v4.x picks the transport per host (`_transport`): REST v2.0 for TrueNAS CORE and
 - TrueNAS CORE 13.0-U6+ (REST)
 - TrueNAS SCALE 24.10 (REST), 25.04 and 25.10 (WebSocket)
 
-SCALE 26.x removes the REST API, so a host that is detected wrongly stays on REST (#352).
+SCALE 26.x removes the REST API. A failed version check now uses REST and checks again after 60 seconds (#352, v4.4.2), but the check itself still needs REST.
 
 ## Known Issues / Active Work
 
 - **#249** — Per-variant dispatch (`TrueNAS-Core.pm`/`TrueNAS-Scale.pm`): open. Its trigger, `TrueNAS.pm` passing 800 lines, has been met (about 1,900 lines), so it needs a decision
-- **#349–#352** — risks found in the v4.4.0 review: rename rollback after a lost reply, `deactivate_storage` clearing the whole host, the `vm_targets` cache, and transport detection staying on REST
+- **#349–#351** — risks found in the v4.4.0 review: rename rollback after a lost reply, `deactivate_storage` clearing the whole host, and the `vm_targets` cache
 - **#260** — TPM state disks (`tpmstate0`) incompatible with `iscsi://` paths: permanent known limitation (not a bug) — store TPM state on `local-lvm` or NFS
 
-Resolved since last update: #243 (WebSocket transport, shipped v4.0.0), #341 (API key in a root-only file, shipped v4.4.0), #228 (v2.x→v3.0 migration via Move Disk), #234 (snapshot interface, shipped v3.1.0), #250 (`alloc_image` partial-failure rollback), #256 (multipath support, shipped v3.2.0 as the separate `truenas-proxmox-multipath` package).
+Resolved since last update: #352 (transport detection retry, shipped v4.4.2), #243 (WebSocket transport, shipped v4.0.0), #341 (API key in a root-only file, shipped v4.4.0), #228 (v2.x→v3.0 migration via Move Disk), #234 (snapshot interface, shipped v3.1.0), #250 (`alloc_image` partial-failure rollback), #256 (multipath support, shipped v3.2.0 as the separate `truenas-proxmox-multipath` package).
 
 ## Key Perl Module
 

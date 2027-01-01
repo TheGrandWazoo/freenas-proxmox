@@ -1,3 +1,10 @@
+truenas-proxmox (4.4.2-1) trixie; urgency=medium
+
+  * Retry TrueNAS version detection 60 seconds after a failure, instead of
+    staying on REST until the service restarts (#352)
+
+ -- KSA Technologies, LLC <theprofessor@ksatechnologies.com>  Fri, 01 Jan 2027 12:00:00 +0000
+
 truenas-proxmox (4.4.1-1) trixie; urgency=medium
 
   * Adding a storage with a wrong key no longer deletes an existing
