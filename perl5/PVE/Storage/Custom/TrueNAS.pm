@@ -438,8 +438,11 @@ sub _api {
 # TrueNAS CORE and SCALE < 25.04, WebSocket JSON-RPC 2.0 for SCALE >= 25.04
 # (where REST is deprecated, and removed entirely in SCALE 26.x). Detection
 # itself always uses REST — it remains available for this purpose on every
-# currently-supported version — and is cached per host so it only runs once
-# per plugin invocation.
+# currently-supported version — and is cached per host. If it fails (host
+# unreachable, TrueNAS restarting, wrong key), REST is used for now and
+# detection runs again after $transport_retry_after seconds. Caching that
+# failure for good left long-running daemons on REST for the life of the
+# process (#352).
 #
 # Distinguishes CORE from SCALE by version-string magnitude, not the
 # /system/product_type endpoint — that field returns the license tier
@@ -447,10 +450,15 @@ sub _api {
 # for this. SCALE uses calendar versioning (YY.MM[.patch], e.g. 25.04.2.6);
 # CORE has only ever used a small integer major (11.x-13.x) and is now
 # maintenance-only, so a YY-style major of 24+ is unambiguously SCALE.
+my $transport_retry_after = 60;
+
 sub _transport {
     my ($scfg) = @_;
     my $host = $scfg->{truenas_host};
-    return $state->{$host}{transport} if $state->{$host}{transport};
+    my $hs   = _host_state($host);
+    if (my $known = $hs->{transport}) {
+        return $known if length($hs->{version} // '') || time() < ($hs->{transport_retry_at} // 0);
+    }
 
     my $version = eval { _api_rest($scfg, 'GET', '/system/version') } // '';
 
@@ -460,9 +468,16 @@ sub _transport {
         $transport = 'ws' if $maj > 25 || ($maj == 25 && $min >= 4);
     }
 
-    $state->{$host}{transport} = $transport;
-    $state->{$host}{version}   = $version;
-    _log('info', "$host: detected version=$version -> $transport transport");
+    $hs->{transport} = $transport;
+    $hs->{version}   = $version;
+    if (length $version) {
+        delete $hs->{transport_retry_at};
+        _log('info', "$host: detected version=$version -> $transport transport");
+    } else {
+        $hs->{transport_retry_at} = time() + $transport_retry_after;
+        _log('warning', "$host: could not detect the TrueNAS version, using REST; "
+                      . "trying again in $transport_retry_after s");
+    }
     return $transport;
 }
 
