@@ -783,7 +783,7 @@ Payload is too big. Deny big message (70123) or increase max_payload_size (65536
 
 Reassign also needs the source VM stopped, or the disk detached (`unusedN`), and the disk must not be used by a snapshot. PVE checks both and prints its own message.
 
-**If a reassign fails partway**, the plugin undoes every step in reverse, and the disk ends up on the source VM under its old name. The task log shows `rename_volume: failed — rolling back`. If a rollback step also fails, it logs `rename_volume rollback step failed`. In that case, check under **Shares → Block (iSCSI)** on TrueNAS that the zvol has exactly one extent, mapped on `proxmox-vm-<source vmid>`.
+**If a reassign fails partway**, the plugin undoes every step in reverse, and the disk ends up on the source VM under its old name. The task log shows `rename_volume: failed — rolling back`. Since v4.4.3 this also works when TrueNAS made a change but its reply was lost, for example after a timeout ([#349](https://github.com/TheGrandWazoo/freenas-proxmox/issues/349)). With 4.1.0 to 4.4.2, a lost rename reply could leave the zvol under the new name (`vm-<new>-disk-M`) while the source VM still uses the old one. If a rollback step also fails, it logs `rename_volume rollback step failed`. In that case, check under **Shares → Block (iSCSI)** on TrueNAS that the zvol has exactly one extent, mapped on `proxmox-vm-<source vmid>`.
 
 ### Storage usage changed after upgrading to 4.2.0 (lower "used", or total = quota)
 

@@ -8,6 +8,26 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased] — 4.4.3
+
+Milestone: *v4.4.3*.
+
+### Fixed
+- **A failed reassign could leave the disk under the wrong name** (#349).
+  Reassigning a disk (**Reassign Owner**, SCALE 25.10+) rolls back every step
+  when one fails. The rollback assumed that a failed call had no effect. If
+  TrueNAS renamed the zvol but the reply was lost, for example to a timeout,
+  the zvol stayed under the new name while the source VM still used the old
+  one. A lost reply when unmapping the source, or when creating the new
+  extent, left the disk unmapped or an extra extent behind. The rollback now
+  checks what TrueNAS has and undoes only what took effect.
+
+### Verified
+- 261 unit tests. The new lost-reply tests fail on the 4.4.2 code and pass
+  with the fix.
+
+---
+
 ## [4.4.2] — 2027-01-01
 
 One fix to TrueNAS version detection. Milestone: *v4.4.2*.

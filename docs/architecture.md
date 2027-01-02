@@ -501,14 +501,27 @@ The order is deliberate: by step 2, no extent of ours points at the zvol any mor
 
 ### Rollback on Failure
 
-Every step pushes an undo closure. On failure they run in reverse, each in its own `eval`, so one failed undo does not stop the rest, and then the original error is raised:
+Every step pushes an undo closure **before** its call. On failure they run in reverse, each in its own `eval`, so one failed undo does not stop the rest, and then the original error is raised.
+
+Writes are never retried, and a write can fail after TrueNAS applied it: the reply was lost to a timeout or a closed WebSocket. So an undo step does not assume whether its call took effect. It checks what TrueNAS has now, and does only what is missing ([#349](https://github.com/TheGrandWazoo/freenas-proxmox/issues/349), v4.4.3):
+
+| Undo for | Checks, then |
+|---|---|
+| step 1: source unmap and extent delete | finds the extent named for the source; recreates it on the original zvol only if it is gone; maps it again on each original target where it is not mapped (same LUN if still free, else the next free one) |
+| step 2: rename | renames the zvol back only if it is under the new name and not the old one; if it is under neither, logs `rollback step failed` and leaves it |
+| step 3: new extent and mapping | deletes the extent with the target name, if there is one (`force` also drops its mapping) |
+
+An empty target created for the target VM in step 3 is removed last.
 
 | Failed at | Undone |
 |---|---|
-| deleting the source extent | mappings removed so far are restored on the same extent, target and LUN |
-| rename | source extent recreated on the original zvol, mapped on the source target (same LUN if still free) |
-| new extent | zvol renamed back, then the source extent recreated and mapped |
-| new mapping | new extent deleted, zvol renamed back, source restored; an empty target created for the target VM is removed |
+| unmapping the source | the extent is mapped again if the unmap took effect |
+| deleting the source extent | the extent is recreated if the delete took effect, then mapped again on its target and LUN |
+| rename | the zvol is renamed back if the rename took effect; the source extent is restored |
+| new extent | the new extent is deleted if it was created; the zvol is renamed back; the source is restored |
+| new mapping | new extent deleted, zvol renamed back, source restored |
+
+Before v4.4.3 each undo step was added only after its call returned. A lost rename reply then left the zvol under the new name, while the rollback recreated the source extent on the old name, which no longer existed.
 
 A recreated extent gets a new NAA, so on multipath the disk comes back with a new WWID. That is harmless because the disk is not in use.
 
