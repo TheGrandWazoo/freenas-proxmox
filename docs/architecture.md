@@ -506,7 +506,7 @@ Every step pushes an undo closure. On failure they run in reverse, each in its o
 | Failed at | Undone |
 |---|---|
 | deleting the source extent | mappings removed so far are restored on the same extent, target and LUN |
-| rename | source extent recreated on the original zvol, mapped on the source target (same LUN if still free) |
+| rename | zvol renamed back when it is at the target name and not the source name; source extent recreated on the original zvol, mapped on the source target (same LUN if still free) |
 | new extent | zvol renamed back, then the source extent recreated and mapped |
 | new mapping | new extent deleted, zvol renamed back, source restored; an empty target created for the target VM is removed |
 

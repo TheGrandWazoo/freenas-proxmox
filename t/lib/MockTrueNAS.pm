@@ -80,6 +80,17 @@ sub _route {
         }
     }
 
+    # Rename moves the dataset in the fake db, as TrueNAS does.
+    if ($method eq 'POST' && $path =~ m{^/pool/dataset/id/([^/]+)/rename$}) {
+        my $id  = URI::Escape::uri_unescape($1);
+        my $new = $data->{new_name};
+        my $ds  = delete $db->{datasets}{$id};
+        die "MockTrueNAS: dataset '$id' not found\n" unless $ds;
+        $db->{datasets}{$new} = { %$ds, id => $new, name => $new };
+        ++$self->{next_id};
+        return { id => $new };
+    }
+
     # Creates answer with a fresh id (the db is not changed).
     return { id => 100 + ++$self->{next_id} } if $method eq 'POST';
 
