@@ -1444,7 +1444,8 @@ sub free_image {
 #   3. create an extent on the new name and map it on the target VM's target;
 #   4. remove the source VM's target if that was its last disk.
 # A failure in 1-3 is rolled back in reverse, so the disk ends up where it
-# started (with a new extent, so a new NAA/WWID).
+# started (with a new extent, so a new NAA/WWID, if the old one was deleted).
+# This also holds when a call failed after TrueNAS applied it (#349).
 #
 # pool.dataset.rename refuses without force, and with force TrueNAS checks
 # nothing (middleware 25.10 pool_/dataset.py). So the checks are ours: the
@@ -1503,72 +1504,89 @@ sub rename_volume {
         : [];
     my ($src_te)      = @$src_tes;
     my $src_target_id = $src_te ? int($src_te->{target}) : undef;
-    my $src_lun       = $src_te ? int($src_te->{lunid})  : undef;
 
     _log('info', "rename_volume: $source_volname (VM $source_vmid) -> $target_volname (VM $target_vmid)");
 
-    my @undo;    # closures, run in reverse on failure
+    # Undo steps (#349). Writes are never retried, and a call can fail after
+    # TrueNAS applied it (a lost reply: timeout, closed WebSocket). So each
+    # undo step is added BEFORE its call, and looks at what TrueNAS has now
+    # instead of assuming the call did or did not happen. Run in reverse.
+    my $exists  = sub {
+        my ($enc) = @_;
+        my $ds = _api($scfg, 'GET', "/pool/dataset/id/$enc$qs");
+        return ref($ds) eq 'HASH' && ($ds->{id} // $ds->{name}) ? 1 : 0;
+    };
+    my $ext_named = sub {
+        my ($name) = @_;
+        my ($e) = grep { ($_->{name} // '') eq $name } @{ _api($scfg, 'GET', '/iscsi/extent') // [] };
+        return $e;
+    };
+
+    my @undo;
     my ($new_extent, $target, $lun_id);
     eval {
         # 1. Unmap and delete the source extent. force: the source VM may
         #    still be running with this disk as unusedN (same as free_image).
+        #    Undo: make sure an extent named for the source exists on the
+        #    source zvol and has its old mappings, whichever of the calls
+        #    below took effect.
         if ($src_ext) {
-            for my $te (@$src_tes) {
-                _api($scfg, 'DELETE', "/iscsi/targetextent/id/$te->{id}", JSON::true);
-                # Undo while the extent still exists: map it again.
-                push @undo, sub {
-                    _api($scfg, 'POST', '/iscsi/targetextent', {
-                        target => int($te->{target}),
-                        extent => int($src_ext->{id}),
-                        lunid  => int($te->{lunid}),
-                    });
-                };
-            }
-            _api($scfg, 'DELETE', "/iscsi/extent/id/$src_ext->{id}", { force => JSON::true });
-            # The extent is gone: undo now means recreate it and map it again.
-            pop @undo for @$src_tes;
             push @undo, sub {
-                my $ext = _api($scfg, 'POST', '/iscsi/extent', {
+                my $ext = $ext_named->($source_volname);
+                $ext //= _api($scfg, 'POST', '/iscsi/extent', {
                     name => $source_volname,
                     type => 'DISK',
                     disk => "zvol/$src_zvol",
                     ro   => JSON::false,
                 });
-                return unless defined $src_target_id;
-                my %used = map { $_->{lunid} => 1 }
-                    @{ _api($scfg, 'GET', "/iscsi/targetextent?target=$src_target_id") // [] };
-                _api($scfg, 'POST', '/iscsi/targetextent', {
-                    target => int($src_target_id),
-                    extent => int($ext->{id}),
-                    lunid  => $used{$src_lun} ? int(_next_lun_id($scfg, $src_target_id)) : int($src_lun),
-                });
+                my %mapped = map { $_->{target} => 1 }
+                    @{ _api($scfg, 'GET', "/iscsi/targetextent?extent=$ext->{id}") // [] };
+                for my $te (@$src_tes) {
+                    my $tid = int($te->{target});
+                    next if $mapped{$tid};
+                    my %used = map { $_->{lunid} => 1 }
+                        @{ _api($scfg, 'GET', "/iscsi/targetextent?target=$tid") // [] };
+                    _api($scfg, 'POST', '/iscsi/targetextent', {
+                        target => $tid,
+                        extent => int($ext->{id}),
+                        lunid  => $used{ $te->{lunid} } ? int(_next_lun_id($scfg, $tid)) : int($te->{lunid}),
+                    });
+                }
             };
+            _api($scfg, 'DELETE', "/iscsi/targetextent/id/$_->{id}", JSON::true) for @$src_tes;
+            _api($scfg, 'DELETE', "/iscsi/extent/id/$src_ext->{id}", { force => JSON::true });
         }
 
-        # 2. Rename the zvol (snapshots move with it).
-        _api($scfg, 'POST', "/pool/dataset/id/$src_enc/rename", {
-            new_name  => $dst_zvol,
-            recursive => JSON::false,
-            force     => JSON::true,
-        });
+        # 2. Rename the zvol (snapshots move with it). Undo: rename it back
+        #    only if it is under the new name now.
         push @undo, sub {
+            return if $exists->($src_enc);
+            die "zvol is under neither '$src_zvol' nor '$dst_zvol'\n" unless $exists->($dst_enc);
             _api($scfg, 'POST', "/pool/dataset/id/$dst_enc/rename", {
                 new_name  => $src_zvol,
                 recursive => JSON::false,
                 force     => JSON::true,
             });
         };
+        _api($scfg, 'POST', "/pool/dataset/id/$src_enc/rename", {
+            new_name  => $dst_zvol,
+            recursive => JSON::false,
+            force     => JSON::true,
+        });
 
-        # 3. New extent, mapped on the target VM's target.
+        # 3. New extent, mapped on the target VM's target. Undo: delete the
+        #    extent with the target name if there is one (force also drops
+        #    its mapping). The name was checked free above.
+        push @undo, sub {
+            my $e = $ext_named->($target_volname) or return;
+            _api($scfg, 'DELETE', "/iscsi/extent/id/$e->{id}", { force => JSON::true });
+        };
         $new_extent = _api($scfg, 'POST', '/iscsi/extent', {
             name => $target_volname,
             type => 'DISK',
             disk => "zvol/$dst_zvol",
             ro   => JSON::false,
         });
-        push @undo, sub {
-            _api($scfg, 'DELETE', "/iscsi/extent/id/$new_extent->{id}", { force => JSON::true });
-        };
 
         $target = _resolve_vm_target($scfg, $target_vmid);
         $lun_id = _next_lun_id($scfg, $target->{id});

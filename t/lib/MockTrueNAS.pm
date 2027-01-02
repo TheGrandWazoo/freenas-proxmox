@@ -13,6 +13,14 @@ package MockTrueNAS;
 #   );
 #   ... call plugin ...
 #   $api->calls   # arrayref of [method, path, data]
+#
+# Options:
+#   fail     => [ [ qr/.../, 'msg' ], ... ]  the call dies and has no effect
+#   lose     => [ [ qr/.../, 'msg' ], ... ]  the call takes effect, then dies,
+#                                           like a reply lost after TrueNAS
+#                                           applied the change (#349)
+#   stateful => 1  POST /iscsi/extent and /iscsi/targetextent add rows, and a
+#                  dataset rename moves the dataset, so later queries see it
 
 use strict;
 use warnings;
@@ -56,6 +64,19 @@ sub _route {
         splice @{ $db->{fail} }, $i, 1;
         die "$msg\n";
     }
+    for my $i (0 .. $#{ $db->{lose} // [] }) {
+        my ($re, $msg) = @{ $db->{lose}[$i] };
+        next unless "$method $path" =~ $re;
+        splice @{ $db->{lose} }, $i, 1;
+        $self->_apply($method, $path, $data);
+        die "$msg\n";
+    }
+    return $self->_apply($method, $path, $data);
+}
+
+sub _apply {
+    my ($self, $method, $path, $data) = @_;
+    my $db = $self->{db};
 
     if ($method eq 'GET') {
         return { basename => 'iqn.2005-10.org.freenas.ctl' } if $path eq '/iscsi/global';
@@ -80,13 +101,30 @@ sub _route {
         }
     }
 
-    # Creates answer with a fresh id (the db is not changed).
-    return { id => 100 + ++$self->{next_id} } if $method eq 'POST';
+    # Creates answer with a fresh id. The db is changed only when stateful.
+    if ($method eq 'POST') {
+        my $row = { id => 100 + ++$self->{next_id} };
+        if ($db->{stateful}) {
+            if ($path =~ m{^/iscsi/(extent|targetextent)$}) {
+                push @{ $db->{"${1}s"} }, { %{ $data // {} }, %$row };
+            } elsif ($path =~ m{^/pool/dataset/id/([^?]+)/rename$}) {
+                my $from = URI::Escape::uri_unescape($1);
+                my $ds   = delete $db->{datasets}{$from}
+                    or die "MockTrueNAS: rename of missing dataset $from\n";
+                $db->{datasets}{ $data->{new_name} } =
+                    { %$ds, id => $data->{new_name}, name => $data->{new_name} };
+            }
+        }
+        return $row;
+    }
 
     # Deleting an iSCSI row removes it, so later queries see the change.
     if ($method eq 'DELETE' && $path =~ m{^/iscsi/(target|targetextent|extent)/id/(\d+)$}) {
         my ($table, $id) = ("${1}s", $2);
         $db->{$table} = [ grep { $_->{id} != $id } @{ $db->{$table} // [] } ];
+        # Deleting an extent also removes its mappings on TrueNAS.
+        $db->{targetextents} = [ grep { $_->{extent} != $id } @{ $db->{targetextents} // [] } ]
+            if $db->{stateful} && $table eq 'extents';
         return;
     }
     return if $method eq 'DELETE' || $method eq 'PUT';

@@ -48,6 +48,7 @@ sub lab {
         ],
         targets  => [ { id => 7, name => 'proxmox-vm-100' }, { id => 8, name => 'proxmox-vm-200' } ],
         datasets => { $SRC => { id => $SRC, name => $SRC } },
+        stateful => 1,
         %extra,
     );
 }
@@ -332,6 +333,85 @@ subtest 'rollback: source LUN taken meanwhile -> next free LUN' => sub {
     eval { reassign() };
     my ($te) = map { $_->[2] } grep { "$_->[0] $_->[1]" eq 'POST /iscsi/targetextent' } @{ $api->calls };
     is($te->{lunid}, 1, 'LUN 1 used instead of the taken LUN 0');
+};
+
+# ── rename_volume: lost replies (#349) ───────────────────────────────────────
+# TrueNAS applied the call, but the reply never came back, so the plugin sees
+# an error. The rollback has to look at TrueNAS, not at which calls returned.
+
+# After a rollback TrueNAS must look like before the reassign: the zvol under
+# its old name, one extent for it, mapped on VM 100's target, and nothing new
+# on VM 200's target.
+sub is_back_where_it_started {
+    my ($api) = @_;
+    my $db = $api->{db};
+    ok($db->{datasets}{$SRC} && !$db->{datasets}{$DST}, 'zvol under its old name');
+    my @src = grep { $_->{name} eq 'vm-100-disk-0' } @{ $db->{extents} };
+    is(scalar @src, 1, 'one extent for the source');
+    is($src[0]{disk}, "zvol/$SRC", 'on the old zvol name') if @src;
+    my @map = grep { @src && $_->{extent} == $src[0]{id} } @{ $db->{targetextents} };
+    is_deeply([ map { [ $_->{target}, $_->{lunid} ] } @map ], [ [ 7, 0 ] ], 'mapped on VM 100 target, LUN 0');
+    ok(!grep({ $_->{name} eq 'vm-200-disk-1' } @{ $db->{extents} }), 'no extent left for the new name');
+    is_deeply([ map { $_->{id} } grep { $_->{target} == 8 } @{ $db->{targetextents} } ], [6],
+              'VM 200 target unchanged');
+    return;
+}
+
+sub losing_at {
+    my ($re) = @_;
+    my $api = lab(lose => [ [ $re, 'reply lost' ] ]);
+    eval { reassign() };
+    like($@, qr/reply lost/, 'original error re-raised');
+    return $api;
+}
+
+subtest 'lost reply: rename applied' => sub {
+    my $api = losing_at(qr{^POST /pool/dataset/id/\Q$SRC_ENC\E/rename$});
+    ok(grep({ "$_->[0] $_->[1]" eq "POST /pool/dataset/id/$DST_ENC/rename" } @{ $api->calls }),
+       'renamed back from the new name');
+    is_back_where_it_started($api);
+    ok(!grep({ $_->[0] eq 'err' } @{ $api->log }), 'no rollback step failed');
+};
+
+subtest 'lost reply: source extent deleted' => sub {
+    my $api = losing_at(qr{^DELETE /iscsi/extent/id/3$});
+    ok(!grep({ $_->[1] =~ /rename$/ } @{ $api->calls }), 'no rename either way');
+    is_back_where_it_started($api);
+};
+
+subtest 'lost reply: source unmapped' => sub {
+    my $api = losing_at(qr{^DELETE /iscsi/targetextent/id/5$});
+    is_deeply([ grep { !/^DELETE/ } @{ writes($api) } ], [ 'POST /iscsi/targetextent' ],
+              'only the mapping is put back');
+    is_back_where_it_started($api);
+    is($api->{db}{extents}[0]{id}, 3, 'original extent kept (same NAA/WWID)');
+};
+
+subtest 'lost reply: new extent created' => sub {
+    my $api = losing_at(qr{^POST /iscsi/extent$});
+    is_back_where_it_started($api);
+};
+
+subtest 'lost reply: new mapping created' => sub {
+    my $api = losing_at(qr{^POST /iscsi/targetextent$});
+    is_back_where_it_started($api);
+};
+
+subtest 'rename undo: zvol under neither name is reported, the rest still runs' => sub {
+    my $api = lab(fail => [ [ qr{^POST /iscsi/extent$}, 'boom' ] ]);
+    my $orig = \&MockTrueNAS::_apply;
+    local *MockTrueNAS::_apply = sub {
+        my ($self, $m, $p) = @_;
+        my @r = $orig->(@_);
+        # Someone removed the renamed zvol meanwhile.
+        delete $self->{db}{datasets}{$DST} if "$m $p" =~ m{^POST /pool/dataset/id/\Q$SRC_ENC\E/rename$};
+        return wantarray ? @r : $r[0];
+    };
+    eval { reassign() };
+    like($@, qr/^boom/, 'original error re-raised');
+    ok(!grep({ $_->[1] eq "/pool/dataset/id/$DST_ENC/rename" } @{ $api->calls }), 'no rename of a missing zvol');
+    is(scalar(grep { $_->[0] eq 'err' && $_->[1] =~ /under neither/ } @{ $api->log }), 1, 'logged once');
+    ok(grep({ "$_->[0] $_->[1]" eq 'POST /iscsi/targetextent' } @{ $api->calls }), 'source extent restored anyway');
 };
 
 # ── multipath ────────────────────────────────────────────────────────────────
