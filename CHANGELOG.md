@@ -8,6 +8,18 @@ See each [GitHub Release](https://github.com/TheGrandWazoo/truenas-proxmox/relea
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **A lost rename reply left the zvol under the new name during a reassign**
+  (#349). If TrueNAS applied the zvol rename but the reply was lost,
+  rollback had no step to move it back, so it recreated the source extent on
+  the old name that no longer existed. Rollback now records the rename undo
+  before the call and moves the zvol back only when the target exists and the
+  source does not.
+
+---
+
 ## [4.4.2] — 2027-01-01
 
 One fix to TrueNAS version detection. Milestone: *v4.4.2*.

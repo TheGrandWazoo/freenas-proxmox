@@ -1545,19 +1545,26 @@ sub rename_volume {
             };
         }
 
-        # 2. Rename the zvol (snapshots move with it).
-        _api($scfg, 'POST', "/pool/dataset/id/$src_enc/rename", {
-            new_name  => $dst_zvol,
-            recursive => JSON::false,
-            force     => JSON::true,
-        });
+        # 2. Rename the zvol (snapshots move with it). Register the undo
+        #    before the call: if TrueNAS applies the rename and the reply is
+        #    lost, the zvol is at the target name and must still move back.
         push @undo, sub {
+            my $at_src = _api($scfg, 'GET', "/pool/dataset/id/$src_enc$qs");
+            my $at_dst = _api($scfg, 'GET', "/pool/dataset/id/$dst_enc$qs");
+            my $src_exists = ref($at_src) eq 'HASH' && ($at_src->{id} // $at_src->{name});
+            my $dst_exists = ref($at_dst) eq 'HASH' && ($at_dst->{id} // $at_dst->{name});
+            return unless $dst_exists && !$src_exists;
             _api($scfg, 'POST', "/pool/dataset/id/$dst_enc/rename", {
                 new_name  => $src_zvol,
                 recursive => JSON::false,
                 force     => JSON::true,
             });
         };
+        _api($scfg, 'POST', "/pool/dataset/id/$src_enc/rename", {
+            new_name  => $dst_zvol,
+            recursive => JSON::false,
+            force     => JSON::true,
+        });
 
         # 3. New extent, mapped on the target VM's target.
         $new_extent = _api($scfg, 'POST', '/iscsi/extent', {

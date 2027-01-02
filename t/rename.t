@@ -263,6 +263,38 @@ subtest 'rollback: rename fails' => sub {
     is($ext->{disk}, "zvol/$SRC", 'on the original zvol');
 };
 
+subtest 'rollback: rename applied but the reply was lost' => sub {
+    my $api = lab();
+    my $orig = \&MockTrueNAS::_route;
+    local *MockTrueNAS::_route = sub {
+        my ($self, $scfg, $method, $path, $data) = @_;
+        my $res = $orig->(@_);
+        if ($method eq 'POST' && $path eq "/pool/dataset/id/$SRC_ENC/rename") {
+            delete $self->{db}{datasets}{$SRC};
+            $self->{db}{datasets}{$DST} = { id => $DST, name => $DST };
+            die "connection lost\n";
+        }
+        if ($method eq 'POST' && $path eq "/pool/dataset/id/$DST_ENC/rename") {
+            delete $self->{db}{datasets}{$DST};
+            $self->{db}{datasets}{$SRC} = { id => $SRC, name => $SRC };
+        }
+        return $res;
+    };
+    eval { reassign() };
+    like($@, qr/connection lost/, 'original error re-raised');
+    my $w = writes($api);
+    is_deeply($w, [
+        'DELETE /iscsi/targetextent/id/5',
+        'DELETE /iscsi/extent/id/3',
+        "POST /pool/dataset/id/$SRC_ENC/rename",
+        "POST /pool/dataset/id/$DST_ENC/rename",
+        'POST /iscsi/extent',
+        'POST /iscsi/targetextent',
+    ], 'zvol renamed back after the lost reply, then source extent restored');
+    ok($api->{db}{datasets}{$SRC}, 'zvol is back at the source name');
+    ok(!$api->{db}{datasets}{$DST}, 'target zvol name is free again');
+};
+
 subtest 'rollback: new extent fails' => sub {
     my ($w) = failing_at(qr{^POST /iscsi/extent$});
     is_deeply($w, [
